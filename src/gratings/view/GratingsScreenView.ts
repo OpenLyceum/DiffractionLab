@@ -176,6 +176,7 @@ export class GratingsScreenView extends ScreenView {
       }),
     );
     // Clicking anywhere on the plot moves the cursor there.
+    // Pointer-only: the keyboard path is the focusable cursor's KeyboardDragListener above.
     const plotHitArea = new Rectangle(0, 0, GRATINGS_LAYOUT.CHART_WIDTH, GRATINGS_LAYOUT.CHART_HEIGHT, {
       fill: "transparent",
       cursor: "pointer",
