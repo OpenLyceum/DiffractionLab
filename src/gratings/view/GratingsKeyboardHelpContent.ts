@@ -15,6 +15,7 @@ import {
   KeyboardHelpSection,
   KeyboardHelpSectionRow,
   SliderControlsKeyboardHelpSection,
+  TimeControlsKeyboardHelpSection,
   TwoColumnKeyboardHelpContent,
 } from "scenerystack/scenery-phet";
 import { StringManager } from "../../i18n/StringManager.js";
@@ -41,7 +42,7 @@ export class GratingsKeyboardHelpContent extends TwoColumnKeyboardHelpContent {
     ]);
 
     const leftColumn = [cursorSection, new SliderControlsKeyboardHelpSection()];
-    const rightColumn = [new BasicActionsKeyboardHelpSection()];
+    const rightColumn = [new TimeControlsKeyboardHelpSection(), new BasicActionsKeyboardHelpSection()];
     super(leftColumn, rightColumn);
   }
 }
