@@ -6,22 +6,29 @@ Architecture and decisions, for developers. The physics is in [model.md](./model
 
 ```
 src/
+  DiffractionLabColors.ts, DiffractionLabConstants.ts, DiffractionLabNamespace.ts
   common/
-    model/        fraunhofer.ts, phasorChain.ts, airy.ts, hologram.ts  (pure functions, no axon)
+    model/        fraunhofer.ts, phasorChain.ts, airy.ts, hologram.ts  (pure physics + series/image sampling, no axon)
     view/         ChartFrameNode, chartUtils, controls, IntensityImageNode, lightColor, spectralColor
     DiffractionLabScreenIcons.ts, DiffractionLabPanel.ts, *Options.ts, TimeModel.ts
   gratings/            GratingsModel (+ TimeModel for the sweep), GratingsScreenView, PhasorDiagramNode
   resolving-power/     ResolvingPowerModel (LINE_PAIRS presets), ResolvingPowerScreenView
   circular-aperture/   CircularApertureModel (APERTURE_PRESETS), CircularApertureScreenView, formatDiameter
   holography/          HolographyModel (incremental reconstruction), HolographyScreenView
-  preferences/         Show equations (default on, ?showEquations=false)
+  preferences/         DiffractionLabPreferencesModel, DiffractionLabPreferencesNode, diffractionLabQueryParameters
+                       (Show equations: default on; supports ?showEquations, ?showEquations=true, ?showEquations=false)
 ```
 
-Each screen model holds Properties and derived quantities only; every equation is a pure function
-in `common/model/`, which the views and the screen summaries also call. The tests exercise those
-functions directly against the book's worked examples (`tests/fraunhofer.test.ts`,
-`tests/airy.test.ts`, `tests/hologram.test.ts`) and the models through their Properties
-(`tests/models.test.ts`).
+Each screen model holds Properties and derived quantities only; every equation and plot/image
+sampling helper is a pure function in `common/model/` (`sampleGratingIntensity`,
+`resolvingPowerOrderMarks`, and `sampleResolvingPowerProfiles` in `fraunhofer.ts`;
+`sampleTwoSourceImage` and `sampleTwoSourceCrossSection` in `airy.ts`; `sampleFilmStripReversed`
+and `sampleFilmCloseUp` in `hologram.ts`), so ScreenViews only map plot-ready samples to Scenery.
+Layout, sampling, and numeric settings are centralized in `src/DiffractionLabConstants.ts`. One
+`DiffractionLabPreferencesModel` instance is created in `src/main.ts` and passed explicitly into
+each screen and view. The tests exercise the pure functions directly against the book's worked
+examples (`tests/fraunhofer.test.ts`, `tests/airy.test.ts`, `tests/hologram.test.ts`) and the models
+through their Properties (`tests/models.test.ts`).
 
 ## Decisions
 
@@ -85,14 +92,25 @@ A `RectangularRadioButton` must own its `enabledProperty`, so `createRadioButton
 Property to `getButtonForValue(value).enabled` instead (orders that do not exist; object count while
 reconstructing).
 
+### Keyboard accessibility for the Gratings cursor
+
+Clicking or dragging across the Gratings plot area moves the cursor by pointer only; the keyboard
+path is the focusable cursor's `KeyboardDragListener` (`keyboardDragDirection: "leftRight"` —
+Left/Right arrows or A/D, with Shift for fine steps). `GratingsKeyboardHelpContent.ts` documents it
+with a dedicated one-dimensional cursor section rather than the stock 2D draggable-items section.
+
 ## Testing
+
+Requires Node 26 (`engines.node` / `devEngines.runtime`).
 
 - `npm test`: physics against the book (missing orders and the nine fringes for d = 5a; the 5000
   lines/cm angles, m_max and grazing order; 982 lines for sodium; J₁ zeros and table values; the
   26.5 % dip; Hubble's and the eye's θ_R; hologram fringe contrast, coherence wash-out, focus at the
-  object and a wider focus from half the film), the screen models, and the memory-leak suite
-  (`TimeModel`, `HolographyModel`).
-- `npm run test:fuzz`: pointer and keyboard fuzz with assertions on.
+  object and a wider focus from half the film), the screen models (`tests/models.test.ts`),
+  `tests/TimeModel.test.ts`, and `tests/memory-leak.test.ts` (`TimeModel`, `HolographyModel`).
+- `npm run check:architecture` and `npm run check:unused` (plus `npm run test:architecture`).
+- `npm run test:soak`: headless and browser memory soaks (`tests/soak/headless.soak.ts`, `tests/soak/browser.spec.ts`).
+- `npm run test:fuzz` / `npm run test:fuzz:quick`: pointer and keyboard fuzz with assertions on (`tests/fuzz/fuzz.spec.ts`).
 
 ## PWA
 
