@@ -38,6 +38,7 @@ import {
 } from "scenerystack/scenery";
 import { ArrowNode, ResetAllButton } from "scenerystack/scenery-phet";
 import { ScreenView, type ScreenViewOptions } from "scenerystack/sim";
+import { Utterance } from "scenerystack/utterance-queue";
 import { FLAT_RESET_ALL_BUTTON_OPTIONS } from "../../common/DiffractionLabButtonOptions.js";
 import { DiffractionLabPanel } from "../../common/DiffractionLabPanel.js";
 import { expectedFocusWidth, sampleFilmCloseUp, sampleFilmStripReversed } from "../../common/model/hologram.js";
@@ -596,6 +597,33 @@ export class HolographyScreenView extends ScreenView {
         ],
       }),
     );
+
+    // ── Accessibility: context responses ──────────────────────────────────────
+    const modeUtterance = new Utterance();
+    const onModeChange = (mode: HolographyMode) => {
+      modeUtterance.alert =
+        mode === "record"
+          ? a11y.responses.recordModeStringProperty.value
+          : a11y.responses.reconstructModeStringProperty.value;
+      this.addAccessibleContextResponse(modeUtterance);
+    };
+    model.modeProperty.lazyLink(onModeChange);
+
+    const cutUtterance = new Utterance();
+    const onCutChange = (cut: boolean) => {
+      cutUtterance.alert = cut
+        ? a11y.responses.filmCutStringProperty.value
+        : a11y.responses.filmWholeStringProperty.value;
+      this.addAccessibleContextResponse(cutUtterance);
+    };
+    model.halfFilmProperty.lazyLink(onCutChange);
+
+    this.addDisposable({
+      dispose: () => {
+        model.modeProperty.unlink(onModeChange);
+        model.halfFilmProperty.unlink(onCutChange);
+      },
+    });
   }
 
   public reset(): void {

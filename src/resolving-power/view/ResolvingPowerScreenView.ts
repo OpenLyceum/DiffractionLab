@@ -23,6 +23,7 @@ import { StringUtils } from "scenerystack/phetcommon";
 import { HBox, Line, Node, Path, type ProfileColorProperty, Rectangle, Text, VBox } from "scenerystack/scenery";
 import { ResetAllButton } from "scenerystack/scenery-phet";
 import { ScreenView, type ScreenViewOptions } from "scenerystack/sim";
+import { Utterance } from "scenerystack/utterance-queue";
 import { FLAT_RESET_ALL_BUTTON_OPTIONS } from "../../common/DiffractionLabButtonOptions.js";
 import { DiffractionLabPanel } from "../../common/DiffractionLabPanel.js";
 import {
@@ -490,6 +491,22 @@ export class ResolvingPowerScreenView extends ScreenView {
         ],
       }),
     );
+
+    // ── Accessibility: context responses ──────────────────────────────────────
+    const verdictUtterance = new Utterance();
+    const onVerdictChange = () => {
+      verdictUtterance.alert = StringUtils.fillIn(a11y.responses.verdictChangedStringProperty.value, {
+        verdict: verdictProperty.value,
+        power: formatGrouped(model.resolvingPowerProperty.value),
+        needed: formatGrouped(model.requiredPowerProperty.value),
+      });
+      this.addAccessibleContextResponse(verdictUtterance);
+    };
+    model.verdictProperty.lazyLink(onVerdictChange);
+
+    this.addDisposable({
+      dispose: () => model.verdictProperty.unlink(onVerdictChange),
+    });
   }
 
   public reset(): void {

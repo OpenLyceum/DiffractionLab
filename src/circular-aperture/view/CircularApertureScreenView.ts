@@ -24,6 +24,7 @@ import { StringUtils } from "scenerystack/phetcommon";
 import { HBox, Line, Node, Rectangle, Text, VBox } from "scenerystack/scenery";
 import { ResetAllButton } from "scenerystack/scenery-phet";
 import { ScreenView, type ScreenViewOptions } from "scenerystack/sim";
+import { Utterance } from "scenerystack/utterance-queue";
 import { FLAT_RESET_ALL_BUTTON_OPTIONS } from "../../common/DiffractionLabButtonOptions.js";
 import { DiffractionLabPanel } from "../../common/DiffractionLabPanel.js";
 import { sampleTwoSourceCrossSection, sampleTwoSourceImage } from "../../common/model/airy.js";
@@ -74,6 +75,7 @@ export class CircularApertureScreenView extends ScreenView {
     const strings = StringManager.getInstance().getCircularApertureStrings();
     const common = StringManager.getInstance().getCommonStrings();
     const units = StringManager.getInstance().getUnits();
+    const a11y = StringManager.getInstance().getCircularApertureA11yStrings();
 
     // ── Field of view (arcsec, half-width) ─────────────────────────────────────
     const halfFieldProperty = DerivedProperty.deriveAny(
@@ -404,6 +406,36 @@ export class CircularApertureScreenView extends ScreenView {
         ],
       }),
     );
+
+    // ── Accessibility: context responses ──────────────────────────────────────
+    const verdictUtterance = new Utterance();
+    const onVerdictChange = () => {
+      verdictUtterance.alert = StringUtils.fillIn(a11y.responses.verdictChangedStringProperty.value, {
+        verdict: verdictProperty.value,
+        ratio: formatSignificant(
+          model.separationRatioProperty.value,
+          CIRCULAR_APERTURE_SCREEN_VIEW_SETTINGS.VALUE_FORMAT_SIGNIFICANT_DIGITS,
+        ),
+      });
+      this.addAccessibleContextResponse(verdictUtterance);
+    };
+    model.verdictProperty.lazyLink(onVerdictChange);
+
+    const seeingUtterance = new Utterance();
+    const onSeeingChange = (seeing: boolean) => {
+      seeingUtterance.alert = seeing
+        ? a11y.responses.seeingEnabledStringProperty.value
+        : a11y.responses.seeingDisabledStringProperty.value;
+      this.addAccessibleContextResponse(seeingUtterance);
+    };
+    model.seeingProperty.lazyLink(onSeeingChange);
+
+    this.addDisposable({
+      dispose: () => {
+        model.verdictProperty.unlink(onVerdictChange);
+        model.seeingProperty.unlink(onSeeingChange);
+      },
+    });
   }
 
   public reset(): void {

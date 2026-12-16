@@ -130,6 +130,11 @@
         "cursorHelp": "Mueva a la izquierda o a la derecha para elegir la dirección cuyos fasores se muestran.",
         "sweep": "Barrer el cursor"
       },
+      "responses": {
+        "cursorMoved": "Cursor en seno de theta {{sinTheta}}, intensidad {{intensity}} del máximo.",
+        "sweepStarted": "Barrido del cursor iniciado.",
+        "sweepPaused": "Barrido del cursor en pausa."
+      },
       "keyboardHelp": {
         "moveCursor": "Mueve el cursor de ángulo a la izquierda o a la derecha con las flechas izquierda y derecha, o con A y D.",
         "moveCursorSlower": "Mantén Mayús con las flechas izquierda y derecha, o con A y D, para mover el cursor en pasos más pequeños."
@@ -144,6 +149,9 @@
       "currentDetailsPattern": "Líneas en {{wavelength}} y {{wavelength2}} nanómetros, en el orden {{order}}, con {{lines}} líneas iluminadas. Poder de resolución {{power}}, necesario {{needed}}. {{verdict}}.",
       "controls": {
         "order": "Orden de difracción"
+      },
+      "responses": {
+        "verdictChanged": "{{verdict}}. Poder de resolución {{power}}, necesario {{needed}}."
       }
     },
     "circularAperture": {
@@ -152,7 +160,12 @@
         "controlArea": "El área de control tiene ajustes para el ojo, el telescopio espacial Hubble y un telescopio terrestre, deslizadores para el diámetro de la abertura, la longitud de onda y la separación angular de las fuentes, casillas para la turbulencia atmosférica, una comparación con una rendija y anillos realzados, y un botón Restablecer todo.",
         "interactionHint": "Acerque las fuentes hasta que desaparezca el valle entre los picos. Luego agrande la abertura o acorte la longitud de onda."
       },
-      "currentDetailsPattern": "Abertura de {{diameter}}, longitud de onda de {{wavelength}} nanómetros. El ángulo de Rayleigh es {{rayleigh}} segundos de arco y las fuentes están a {{separation}} segundos de arco, es decir {{ratio}} ángulos de Rayleigh. {{verdict}}."
+      "currentDetailsPattern": "Abertura de {{diameter}}, longitud de onda de {{wavelength}} nanómetros. El ángulo de Rayleigh es {{rayleigh}} segundos de arco y las fuentes están a {{separation}} segundos de arco, es decir {{ratio}} ángulos de Rayleigh. {{verdict}}.",
+      "responses": {
+        "verdictChanged": "{{verdict}}. Separación de {{ratio}} ángulos de Rayleigh.",
+        "seeingEnabled": "Turbulencia atmosférica activada.",
+        "seeingDisabled": "Turbulencia atmosférica desactivada."
+      }
     },
     "holography": {
       "screenSummary": {
@@ -166,6 +179,12 @@
         "object": "Objeto {{number}}",
         "objectHelp": "Mueva el objeto a lo largo de la película, o más cerca o más lejos.",
         "mode": "Grabar o reconstruir"
+      },
+      "responses": {
+        "recordMode": "Modo Grabar: los objetos pueden moverse y la película registra la interferencia.",
+        "reconstructMode": "Modo Reconstruir: el haz de referencia reconstruye las imágenes virtuales a partir de la película.",
+        "filmCut": "Película cortada a la mitad; las imágenes virtuales siguen visibles con menor resolución.",
+        "filmWhole": "Película completa restablecida."
       }
     }
   },

@@ -18,6 +18,7 @@ import { StringUtils } from "scenerystack/phetcommon";
 import { DragListener, HBox, KeyboardDragListener, Node, Path, Rectangle, Text, VBox } from "scenerystack/scenery";
 import { PlayPauseButton, ResetAllButton } from "scenerystack/scenery-phet";
 import { ScreenView, type ScreenViewOptions } from "scenerystack/sim";
+import { Utterance } from "scenerystack/utterance-queue";
 import { FLAT_RESET_ALL_BUTTON_OPTIONS } from "../../common/DiffractionLabButtonOptions.js";
 import { DiffractionLabPanel } from "../../common/DiffractionLabPanel.js";
 import {
@@ -437,6 +438,37 @@ export class GratingsScreenView extends ScreenView {
         ],
       }),
     );
+
+    // ── Accessibility: context responses ──────────────────────────────────────
+    const cursorUtterance = new Utterance();
+    const onCursorChange = (sinTheta: number) => {
+      if (model.timer.isPlayingProperty.value) {
+        return;
+      }
+      const last = chainProperty.value.points[chainProperty.value.points.length - 1] ?? { x: 0, y: 0 };
+      cursorUtterance.alert = StringUtils.fillIn(a11y.responses.cursorMovedStringProperty.value, {
+        sinTheta: formatSignificant(sinTheta, GRATINGS_SCREEN_VIEW_SETTINGS.PHI_READOUT_PROPERTY_DIGITS),
+        intensity: formatIntensity(last.x * last.x + last.y * last.y),
+      });
+      this.addAccessibleContextResponse(cursorUtterance);
+    };
+    model.cursorSinThetaProperty.lazyLink(onCursorChange);
+
+    const sweepUtterance = new Utterance();
+    const onSweepChange = (isPlaying: boolean) => {
+      sweepUtterance.alert = isPlaying
+        ? a11y.responses.sweepStartedStringProperty.value
+        : a11y.responses.sweepPausedStringProperty.value;
+      this.addAccessibleContextResponse(sweepUtterance);
+    };
+    model.timer.isPlayingProperty.lazyLink(onSweepChange);
+
+    this.addDisposable({
+      dispose: () => {
+        model.cursorSinThetaProperty.unlink(onCursorChange);
+        model.timer.isPlayingProperty.unlink(onSweepChange);
+      },
+    });
   }
 
   public reset(): void {

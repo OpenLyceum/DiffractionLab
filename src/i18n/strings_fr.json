@@ -130,6 +130,11 @@
         "cursorHelp": "Déplacez à gauche ou à droite pour choisir la direction dont les phaseurs sont affichés.",
         "sweep": "Balayer le curseur"
       },
+      "responses": {
+        "cursorMoved": "Curseur à sinus thêta {{sinTheta}}, intensité {{intensity}} du maximum.",
+        "sweepStarted": "Balayage du curseur démarré.",
+        "sweepPaused": "Balayage du curseur en pause."
+      },
       "keyboardHelp": {
         "moveCursor": "Déplacez le curseur d'angle vers la gauche ou la droite avec les flèches gauche et droite, ou avec A et D.",
         "moveCursorSlower": "Maintenez Maj avec les flèches gauche et droite, ou avec A et D, pour déplacer le curseur par petits pas."
@@ -144,6 +149,9 @@
       "currentDetailsPattern": "Raies à {{wavelength}} et {{wavelength2}} nanomètres, à l'ordre {{order}}, avec {{lines}} traits éclairés. Pouvoir de résolution {{power}}, requis {{needed}}. {{verdict}}.",
       "controls": {
         "order": "Ordre de diffraction"
+      },
+      "responses": {
+        "verdictChanged": "{{verdict}}. Pouvoir de résolution {{power}}, requis {{needed}}."
       }
     },
     "circularAperture": {
@@ -152,7 +160,12 @@
         "controlArea": "La zone de contrôle comporte des préréglages pour l'œil, le télescope spatial Hubble et un télescope au sol, des curseurs pour le diamètre de l'ouverture, la longueur d'onde et l'écart angulaire des sources, des cases pour la turbulence atmosphérique, une comparaison avec une fente et des anneaux renforcés, et un bouton Tout réinitialiser.",
         "interactionHint": "Rapprochez les sources jusqu'à ce que le creux entre les pics disparaisse. Agrandissez ensuite l'ouverture, ou raccourcissez la longueur d'onde."
       },
-      "currentDetailsPattern": "Ouverture de {{diameter}}, longueur d'onde de {{wavelength}} nanomètres. L'angle de Rayleigh vaut {{rayleigh}} secondes d'arc et les sources sont à {{separation}} secondes d'arc l'une de l'autre, soit {{ratio}} angles de Rayleigh. {{verdict}}."
+      "currentDetailsPattern": "Ouverture de {{diameter}}, longueur d'onde de {{wavelength}} nanomètres. L'angle de Rayleigh vaut {{rayleigh}} secondes d'arc et les sources sont à {{separation}} secondes d'arc l'une de l'autre, soit {{ratio}} angles de Rayleigh. {{verdict}}.",
+      "responses": {
+        "verdictChanged": "{{verdict}}. Écart de {{ratio}} angles de Rayleigh.",
+        "seeingEnabled": "Turbulence atmosphérique activée.",
+        "seeingDisabled": "Turbulence atmosphérique désactivée."
+      }
     },
     "holography": {
       "screenSummary": {
@@ -166,6 +179,12 @@
         "object": "Objet {{number}}",
         "objectHelp": "Déplacez l'objet le long du film, ou plus près ou plus loin.",
         "mode": "Enregistrer ou reconstruire"
+      },
+      "responses": {
+        "recordMode": "Mode Enregistrer : les objets peuvent être déplacés et le film enregistre l'interférence.",
+        "reconstructMode": "Mode Reconstruire : le faisceau de référence reconstruit les images virtuelles à partir du film.",
+        "filmCut": "Film coupé en deux ; les images virtuelles restent visibles avec une résolution réduite.",
+        "filmWhole": "Film complet rétabli."
       }
     }
   },

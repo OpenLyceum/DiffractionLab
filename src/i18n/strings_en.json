@@ -130,6 +130,11 @@
         "cursorHelp": "Move left or right to choose the direction whose phasors are shown.",
         "sweep": "Sweep the cursor"
       },
+      "responses": {
+        "cursorMoved": "Cursor at sine theta {{sinTheta}}, intensity {{intensity}} of maximum.",
+        "sweepStarted": "Cursor sweep started.",
+        "sweepPaused": "Cursor sweep paused."
+      },
       "keyboardHelp": {
         "moveCursor": "Move the angle cursor left or right with the Left and Right arrow keys, or with A and D.",
         "moveCursorSlower": "Hold Shift with the Left and Right arrow keys, or with A and D, to move the cursor in smaller steps."
@@ -144,6 +149,9 @@
       "currentDetailsPattern": "Lines at {{wavelength}} and {{wavelength2}} nanometres, in order {{order}}, with {{lines}} illuminated lines. Resolving power {{power}}, needed {{needed}}. {{verdict}}.",
       "controls": {
         "order": "Diffraction order"
+      },
+      "responses": {
+        "verdictChanged": "{{verdict}}. Resolving power {{power}}, needed {{needed}}."
       }
     },
     "circularAperture": {
@@ -152,7 +160,12 @@
         "controlArea": "The control area has preset buttons for the eye, the Hubble Space Telescope and a ground telescope, sliders for the aperture diameter, the wavelength and the angular separation of the sources, checkboxes for atmospheric seeing, a slit comparison and brighter rings, and a Reset All button.",
         "interactionHint": "Bring the sources together until the dip between the peaks disappears. Then make the aperture bigger, or the wavelength shorter."
       },
-      "currentDetailsPattern": "Aperture {{diameter}}, wavelength {{wavelength}} nanometres. The Rayleigh angle is {{rayleigh}} arcseconds and the sources are {{separation}} arcseconds apart, {{ratio}} Rayleigh angles. {{verdict}}."
+      "currentDetailsPattern": "Aperture {{diameter}}, wavelength {{wavelength}} nanometres. The Rayleigh angle is {{rayleigh}} arcseconds and the sources are {{separation}} arcseconds apart, {{ratio}} Rayleigh angles. {{verdict}}.",
+      "responses": {
+        "verdictChanged": "{{verdict}}. Separation {{ratio}} Rayleigh angles.",
+        "seeingEnabled": "Atmospheric seeing enabled.",
+        "seeingDisabled": "Atmospheric seeing disabled."
+      }
     },
     "holography": {
       "screenSummary": {
@@ -166,6 +179,12 @@
         "object": "Object {{number}}",
         "objectHelp": "Move the object along the film or nearer and farther.",
         "mode": "Record or reconstruct"
+      },
+      "responses": {
+        "recordMode": "Record mode: objects can be moved and the film records interference.",
+        "reconstructMode": "Reconstruct mode: reference beam reconstructs virtual images from the film.",
+        "filmCut": "Film cut in half; virtual images remain visible with reduced resolution.",
+        "filmWhole": "Full film restored."
       }
     }
   },
