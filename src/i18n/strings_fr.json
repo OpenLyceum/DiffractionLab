@@ -14,12 +14,10 @@
     "millimetres": "mm",
     "linesPerMillimetre": "traits/mm",
     "degrees": "°",
-    "arcseconds": "″",
-    "wavelengths": "λ"
+    "arcseconds": "″"
   },
   "common": {
-    "wavelength": "Longueur d'onde λ",
-    "intensity": "Intensité"
+    "wavelength": "Longueur d'onde λ"
   },
   "gratings": {
     "slitCount": "Nombre de fentes N",
