@@ -76,7 +76,13 @@ Standard fleet pattern:
 
 ## Compliance carve-outs
 
-- **Hardcoded colors (computed colours of light).** `lightColor.ts`, `spectralColor.ts` and
+None. This sim follows the template, the compliance audit and the skill probes without approved deviations.
+
+## Design decisions
+
+Deliberate departures from fleet conventions, kept here to explain them. No Baton check reads this section; exemptions a check needs stay under Compliance carve-outs.
+
+- **Computed colours of light.** `lightColor.ts`, `spectralColor.ts` and
   `IntensityImageNode.paintCanvas` build pixel and stroke colours from a wavelength (CIE XYZ →
   sRGB) scaled by intensity. These are physical colours of light, not theme colours, so they do not
   belong in `DiffractionLabColors.ts`. InterferometryLab and StellarWobble do the same.
