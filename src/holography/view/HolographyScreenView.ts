@@ -85,7 +85,7 @@ export class HolographyScreenView extends ScreenView {
     super(options);
 
     const strings = StringManager.getInstance().getHolographyStrings();
-    const units = StringManager.getInstance().getUnits();
+    const units = StringManager.getInstance().getUnitStrings();
     const a11y = StringManager.getInstance().getHolographyA11yStrings();
 
     const transform = new Transform3(
