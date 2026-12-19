@@ -19,7 +19,7 @@ export class CircularApertureScreenSummaryContent extends ScreenSummaryContent {
   public constructor(model: CircularApertureModel) {
     const a11y = StringManager.getInstance().getCircularApertureA11yStrings();
     const strings = StringManager.getInstance().getCircularApertureStrings();
-    const units = StringManager.getInstance().getUnits();
+    const units = StringManager.getInstance().getUnitStrings();
 
     const currentDetailsProperty = DerivedProperty.deriveAny(
       [

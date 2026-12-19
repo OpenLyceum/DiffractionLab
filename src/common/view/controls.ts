@@ -103,7 +103,7 @@ export function createNumberControl(
 ): NumberControl {
   const figures = options.significantFigures ?? CONTROLS.DEFAULT_SIGNIFICANT_FIGURES;
   const logarithmic = options.logarithmic ?? false;
-  const units = StringManager.getInstance().getUnits();
+  const units = StringManager.getInstance().getUnitStrings();
 
   const controlledProperty = logarithmic
     ? createLogarithmicProxy(numberProperty, range, figures, options.integer ?? false)

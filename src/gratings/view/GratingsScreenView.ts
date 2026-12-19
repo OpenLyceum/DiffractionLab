@@ -69,7 +69,7 @@ export class GratingsScreenView extends ScreenView {
 
     const strings = StringManager.getInstance().getGratingsStrings();
     const common = StringManager.getInstance().getCommonStrings();
-    const units = StringManager.getInstance().getUnits();
+    const units = StringManager.getInstance().getUnitStrings();
     const a11y = StringManager.getInstance().getGratingsA11yStrings();
 
     // ── Intensity chart ─────────────────────────────────────────────────────────

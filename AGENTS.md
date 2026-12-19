@@ -66,7 +66,7 @@ Standard fleet pattern:
 
 - Per-screen a11y strings live under `a11y.<screenKey>` in each locale JSON, reached via
   `StringManager.get<Screen>A11yStrings()`. Visible strings are reached via
-  `get<Screen>Strings()`, `getCommonStrings()` and `getUnits()`.
+  `get<Screen>Strings()`, `getCommonStrings()` and `getUnitStrings()`.
 - Every screen has a live `*ScreenSummaryContent`, a wrapper `Node` with `pdomOrder` (Reset All
   last), and a `*KeyboardHelpContent` wired through the Screen.
 - The Gratings cursor and the Holography objects are focusable and move with the arrow keys
