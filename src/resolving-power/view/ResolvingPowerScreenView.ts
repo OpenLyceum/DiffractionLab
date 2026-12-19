@@ -77,7 +77,7 @@ export class ResolvingPowerScreenView extends ScreenView {
     super(options);
 
     const strings = StringManager.getInstance().getResolvingPowerStrings();
-    const units = StringManager.getInstance().getUnits();
+    const units = StringManager.getInstance().getUnitStrings();
     const a11y = StringManager.getInstance().getResolvingPowerA11yStrings();
 
     // ── Spectrum strip: every order of both lines, −90° to +90° ────────────────

@@ -74,7 +74,7 @@ export class CircularApertureScreenView extends ScreenView {
 
     const strings = StringManager.getInstance().getCircularApertureStrings();
     const common = StringManager.getInstance().getCommonStrings();
-    const units = StringManager.getInstance().getUnits();
+    const units = StringManager.getInstance().getUnitStrings();
     const a11y = StringManager.getInstance().getCircularApertureA11yStrings();
 
     // ── Field of view (arcsec, half-width) ─────────────────────────────────────

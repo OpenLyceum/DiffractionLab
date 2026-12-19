@@ -11,7 +11,7 @@ import { CONTROLS, DIAMETER_MILLIMETRE_THRESHOLD_M } from "../../DiffractionLabC
 import { StringManager } from "../../i18n/StringManager.js";
 
 export function formatDiameter(diameterM: number): string {
-  const units = StringManager.getInstance().getUnits();
+  const units = StringManager.getInstance().getUnitStrings();
   const useMillimetres = diameterM < DIAMETER_MILLIMETRE_THRESHOLD_M;
   return StringUtils.fillIn(units.valueUnitsPatternStringProperty.value, {
     value: formatSignificant(useMillimetres ? diameterM * 1000 : diameterM, CONTROLS.DEFAULT_SIGNIFICANT_FIGURES),
