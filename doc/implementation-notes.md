@@ -1,8 +1,8 @@
-# Implementation Notes - Diffraction Lab
+# Diffraction Lab — Implementation Notes
 
-Architecture and decisions, for developers. The physics is in [model.md](./model.md).
+Architecture and decisions, for maintainers. The physics is in [model.md](./model.md).
 
-## Layout
+## Architecture
 
 ```
 src/
@@ -30,7 +30,7 @@ each screen and view. The tests exercise the pure functions directly against the
 examples (`tests/fraunhofer.test.ts`, `tests/airy.test.ts`, `tests/hologram.test.ts`) and the models
 through their Properties (`tests/models.test.ts`).
 
-## Decisions
+## Key design decisions
 
 ### One CPU image node for every intensity picture
 
@@ -38,10 +38,11 @@ through their Properties (`tests/models.test.ts`).
 and a gain (plus an optional display exponent). It writes an `ImageData` at sample resolution, puts it
 on an offscreen canvas and draws that scaled up with `drawImage`. It is the same pattern as
 InterferometryLab's `FringePatternNode`, generalized: the Gratings screen strip (800 × 1), the Airy
-image (161²), the film (1 × 480), the film close-up and the reconstruction map (187 × 133) all use it.
+image (161²), the film (480 × 1), the film close-up and the reconstruction map (133 columns × 187
+rows) all use it.
 Colours come from `spectralColor.ts` (copied from InterferometryLab: CIE colour-matching fits, so the
 colour of a wavelength is physical) via `lightColor.ts`, which normalizes each colour to its brightest
-channel. Pixel colours are therefore computed, not themed (see AGENTS.md carve-outs).
+channel. Pixel colours are therefore computed, not themed (AGENTS.md *Design decisions*).
 
 ### Charts
 
@@ -92,27 +93,24 @@ A `RectangularRadioButton` must own its `enabledProperty`, so `createRadioButton
 Property to `getButtonForValue(value).enabled` instead (orders that do not exist; object count while
 reconstructing).
 
-### Keyboard accessibility for the Gratings cursor
+## Accessibility
 
-Clicking or dragging across the Gratings plot area moves the cursor by pointer only; the keyboard
-path is the focusable cursor's `KeyboardDragListener` (`keyboardDragDirection: "leftRight"` —
-Left/Right arrows or A/D, with Shift for fine steps). `GratingsKeyboardHelpContent.ts` documents it
-with a dedicated one-dimensional cursor section rather than the stock 2D draggable-items section.
+Each screen has a live `*ScreenSummaryContent` and a `*KeyboardHelpContent`. Clicking or dragging
+across the Gratings plot moves the cursor by pointer only; the keyboard path is the focusable
+cursor's `KeyboardDragListener` (`keyboardDragDirection: "leftRight"`: Left/Right or A/D, Shift for
+fine steps). `GratingsKeyboardHelpContent.ts` therefore uses a one-dimensional cursor section, not
+the stock 2D draggable-items section, which Holography keeps for its point objects. Numbers in
+descriptions go through `toPlainText`.
 
 ## Testing
 
-Requires Node 26 (`engines.node` / `devEngines.runtime`).
-
-- `npm test`: physics against the book (missing orders and the nine fringes for d = 5a; the 5000
-  lines/cm angles, m_max and grazing order; 982 lines for sodium; J₁ zeros and table values; the
-  26.5 % dip; Hubble's and the eye's θ_R; hologram fringe contrast, coherence wash-out, focus at the
-  object and a wider focus from half the film), the screen models (`tests/models.test.ts`),
-  `tests/TimeModel.test.ts`, and `tests/memory-leak.test.ts` (`TimeModel`, `HolographyModel`).
-- `npm run check:architecture` and `npm run check:unused` (plus `npm run test:architecture`).
-- `npm run test:soak`: headless and browser memory soaks (`tests/soak/headless.soak.ts`, `tests/soak/browser.spec.ts`).
-- `npm run test:fuzz` / `npm run test:fuzz:quick`: pointer and keyboard fuzz with assertions on (`tests/fuzz/fuzz.spec.ts`).
-
-## PWA
-
-After `npm run build`, the sim is installable and works offline via Workbox
-(`dist/manifest.webmanifest`).
+- `npm test`: physics against the book in `tests/fraunhofer.test.ts`, `tests/airy.test.ts` and
+  `tests/hologram.test.ts` (missing orders and the nine fringes for d = 5a; the 5000 lines/cm
+  angles, m_max and grazing order; 982 lines for sodium; J₁ zeros and table values; the 1.75 %
+  first ring and 26.5 % dip; Hubble's and the eye's θ_R; hologram fringe contrast, coherence
+  wash-out, focus at the object and a wider focus from half the film); the screen models through
+  their Properties (`tests/models.test.ts`, using `completeReconstruction()` for Holography);
+  `tests/TimeModel.test.ts`; and `tests/memory-leak.test.ts` (`TimeModel`, `HolographyModel`).
+- `npm run test:fuzz`: pointer and keyboard fuzz with assertions on (`tests/fuzz/fuzz.spec.ts`).
+  The keyboard fuzz is what caught the slit-width reentry described above.
+- `npm run test:soak`: headless and browser memory soaks.

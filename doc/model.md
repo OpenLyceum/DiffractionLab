@@ -1,7 +1,7 @@
-# Model - Diffraction Lab
+# Diffraction Lab — Model
 
-This document describes the physics behind the simulation, for an educator. It is the companion to
-[implementation-notes.md](./implementation-notes.md), which targets developers. Section references
+The physics behind Diffraction Lab, for educators. Architecture and code notes for developers are in
+[implementation-notes.md](./implementation-notes.md). Section references
 are to Chapter 5, *Diffraction of Light*, of the QuadriviumPress **Modern Physics** text, with the
 phasor method from Chapter 4.
 
@@ -22,23 +22,23 @@ toward θ. The screens apply that one idea to four apertures:
 
 ## Quantities and units
 
-| Screen | Quantity | Symbol | Units | Range |
-|---|---|---|---|---|
-| Gratings | number of slits | N | – | 1 – 40 |
-| | slit spacing | d | µm | 1 – 100 (log) |
-| | slit width | a | µm | 0.2 – d (log) |
-| | wavelength | λ | nm | 380 – 750 |
-| Resolving Power | shorter wavelength of the pair | λ | nm | 400 – 700 |
-| | separation of the pair | Δλ | nm | 0.01 – 5 (log) |
-| | grating ruling | 1/d | lines/mm | 100 – 1800 |
-| | illuminated lines | N | – | 10 – 10 000 (log) |
-| | order | m | – | 1 – 4, limited to orders that exist |
-| Circular Aperture | aperture diameter | D | m | 10⁻⁴ – 10 (log) |
-| | wavelength | λ | nm | 380 – 750 |
-| | angular separation of the sources | | arcsec | 0.001 – 3000 (log) |
-| Holography | reference-beam angle | θ_r | degrees | 10 – 40 |
-| | coherence length | L_c | λ | 10 – 10 000 (log; the top acts as an ideal laser) |
-| | object positions | x, z | λ | x: −80 – 80, depth: 70 – 290 |
+| Screen | Quantity | Symbol | Units | Range | Default |
+|---|---|---|---|---|---|
+| Gratings | number of slits | N | – | 1 – 40 | 4 |
+| | slit spacing | d | µm | 1 – 100 (log) | 10 |
+| | slit width | a | µm | 0.2 – d (log) | 2 |
+| | wavelength | λ | nm | 380 – 750 | 633 |
+| Resolving Power | shorter wavelength of the pair | λ | nm | 400 – 700 | 589.0 (sodium) |
+| | separation of the pair | Δλ | nm | 0.01 – 5 (log) | 0.6 |
+| | grating ruling | 1/d | lines/mm | 100 – 1800 | 600 |
+| | illuminated lines | N | – | 10 – 10 000 (log) | 300 |
+| | order | m | – | 1 – 4, limited to orders that exist | 1 |
+| Circular Aperture | aperture diameter | D | m | 10⁻⁴ – 10 (log) | 0.004 |
+| | wavelength | λ | nm | 380 – 750 | 550 |
+| | angular separation of the sources | | arcsec | 0.001 – 3000 (log) | 60 |
+| Holography | reference-beam angle | θ_r | degrees | 10 – 40 | 25 |
+| | coherence length | L_c | λ | 10 – 10 000 (log; the top acts as an ideal laser) | 10 000 |
+| | object positions | x, z | λ | x: −80 – 80, depth: 70 – 290 | 2 objects (1 – 3) |
 
 The Holography screen works in wavelengths, with a film 120 λ wide. A real hologram is about
 10⁵ λ across; the screen says so. Everything scales with λ, so the geometry and the results are
