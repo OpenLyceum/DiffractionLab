@@ -38,19 +38,21 @@ through their Properties (`tests/models.test.ts`).
 and a gain (plus an optional display exponent). It writes an `ImageData` at sample resolution, puts it
 on an offscreen canvas and draws that scaled up with `drawImage`. It is the same pattern as
 InterferometryLab's `FringePatternNode`, generalized: the Gratings screen strip (800 × 1), the Airy
-image (161²), the film (480 × 1), the film close-up and the reconstruction map (133 columns × 187
+image (161²), the film (480 × 1), the film close-up and the reconstruction map (280 columns × 400
 rows) all use it.
 Colours come from `spectralColor.ts` (copied from InterferometryLab: CIE colour-matching fits, so the
 colour of a wavelength is physical) via `lightColor.ts`, which normalizes each colour to its brightest
-channel. Pixel colours are therefore computed, not themed (AGENTS.md *Design decisions*).
+channel. The Gaussian fits turn green in the far red, so the hue is held constant beyond 680 nm. Pixel colours are therefore computed, not themed (AGENTS.md *Design decisions*).
 
 ### Charts
 
 `ChartFrameNode` and `chartUtils.ts` are copied from StellarWobble (originally RelativisticDynamics):
 a bamboo frame whose ranges can change after construction. Curves are `LinePlot`s rebuilt in a
-`Multilink` over the inputs. The Gratings chart samples 1600 points (enough for 40 slits across
-±2.5 envelope zeros). The Resolving Power chart samples 600 points over a window of max(3
-separations, 4 line widths), so the two peaks are always visible at any N. The Circular Aperture
+`Multilink` over the inputs. The Gratings chart samples 1600 even points plus nine across every
+principal maximum, its centre included, so peaks reach the envelope at any N and d. Each strip column
+holds the brightest intensity inside it; orders closer than four columns are drawn as a filled band.
+The Resolving Power chart samples 600 even points over a window of max(3 separations, 4 line widths
+each way), clamped to ±90°, plus 81 around each line, so both peaks are drawn at full height at any N. The Circular Aperture
 chart adds 60 extra samples around each source, so a sharp Airy peak inside a wide field is never
 missed.
 
@@ -63,13 +65,19 @@ the shift is negligible.
 
 ### Holography reconstruction is spread over frames
 
-The reconstruction is a Huygens sum over 480 film samples for each of 24 871 map points, about
-12 M complex terms, or ~0.4 s. `HolographyModel.step` computes 1600 points per frame while in
-Reconstruct mode and bumps `reconstructionVersionProperty`; the view re-transposes and repaints the
-map (normalizing to the brightest point so far), and a progress readout shows until it is done. Any
+The map has cells of 0.5 λ along x and 1 λ in depth, and each cell keeps the brighter of two points
+0.25 λ apart, because a focus can be only 0.65 λ wide. That is a Huygens sum over 480 film samples for
+224 000 points. Points and film samples share one spacing, so `reconstructRow` computes each
+propagation factor once per depth and the rest is multiply-add. `HolographyModel.step` computes 14
+depths per frame while in Reconstruct mode and bumps `reconstructionVersionProperty`; the view re-transposes and repaints the
+map, and a progress readout shows until it is done. Any
 change of setup (objects, angle, coherence, cut, zero order) restarts it. Recording is cheap and is a
 `DerivedProperty` of the setup. While reconstructing, the objects and recording controls are
 disabled: moving an object after the film is made would describe a hologram that does not exist.
+
+Full brightness on the map is the brightest image an ideal laser would give with the same film, so
+images fade as the coherence is lost. `focusWidthProperty` is `"noImage"` when object 1's peak (zero
+order removed) is below 5 % of its fully coherent value or does not stand out from its surroundings.
 
 The model maps (x along the film, depth) to the view by a reflection that swaps axes. `ModelViewTransform2`
 asserts that its matrix is axis-aligned, so the view uses a plain `Transform3`, which `DragListener`
@@ -85,7 +93,8 @@ version also clamped a inside its own listener; the keyboard fuzz caught that as
 
 `createNumberControl({ logarithmic: true })` drives a log₁₀ proxy Property kept in step both ways,
 rounding to the readout's significant figures, and to integers with `integer: true` (illuminated
-lines N is an integer Property). Adapted from StellarWobble.
+lines N is an integer Property). With `snapToRoundValues: true` (d and a) the slider settles on round
+values, so that d = 2a or d = 3a can be set exactly. Adapted from StellarWobble.
 
 ### Radio buttons with a derived enabled state
 

@@ -35,7 +35,7 @@ import { HOLOGRAM_SETTINGS } from "../../DiffractionLabConstants.js";
  * Rayleigh criterion again, for a smaller aperture.
  */
 
-import { HOLOGRAM_WAVE_NUMBER } from "../../DiffractionLabConstants.js";
+import { HOLOGRAM_WAVE_NUMBER, SLIT_FWHM_OVER_LAMBDA_OVER_WIDTH } from "../../DiffractionLabConstants.js";
 
 export type HologramObject = {
   /** Position along the film (λ). */
@@ -66,6 +66,9 @@ export type FilmRecord = {
   readonly exposure: Float64Array;
   readonly spacing: number;
 };
+
+/** The field just after the lit film, one complex value per film sample. */
+export type ReconstructionSource = { readonly re: Float64Array; readonly im: Float64Array };
 
 const K = HOLOGRAM_WAVE_NUMBER;
 
@@ -144,11 +147,7 @@ export function recordHologram(setup: HologramSetup): FilmRecord {
  * beam alone, as separate real and imaginary arrays. With `halfFilm` the
  * x > 0 half has been cut away.
  */
-export function reconstructionSource(
-  film: FilmRecord,
-  setup: HologramSetup,
-  halfFilm: boolean,
-): { readonly re: Float64Array; readonly im: Float64Array } {
+export function reconstructionSource(film: FilmRecord, setup: HologramSetup, halfFilm: boolean): ReconstructionSource {
   const count = film.positions.length;
   const re = new Float64Array(count);
   const im = new Float64Array(count);
@@ -170,7 +169,7 @@ export function reconstructionSource(
  * Back-propagated intensity |U|² at a point (x′, depth) in front of the film.
  */
 export function reconstructedIntensity(
-  source: { readonly re: Float64Array; readonly im: Float64Array },
+  source: ReconstructionSource,
   film: FilmRecord,
   x: number,
   depth: number,
@@ -198,28 +197,93 @@ export function reconstructedIntensity(
 }
 
 /**
- * Full width at half maximum (λ) of the reconstructed focus of an object,
- * measured along x at the object's depth. The peak is searched for within
- * ±window of the object.
+ * {@link reconstructedIntensity} at `out.length` points of one depth, starting at
+ * `firstX` and spaced like the film samples. The distance from a film sample to a
+ * point then depends only on how many samples apart they are, so each propagation
+ * factor is computed once per depth instead of once per sample and point.
  */
-export function focusWidth(
-  source: { readonly re: Float64Array; readonly im: Float64Array },
+export function reconstructRow(
+  source: ReconstructionSource,
+  film: FilmRecord,
+  firstX: number,
+  depth: number,
+  out: Float64Array,
+): void {
+  const samples = film.positions.length;
+  const points = out.length;
+  const spacing = film.spacing;
+  const start = (film.positions[0] ?? 0) - firstX;
+  // Entry k is for film sample j and point i with k = j − i + points − 1.
+  const kernelRe = new Float64Array(samples + points - 1);
+  const kernelIm = new Float64Array(samples + points - 1);
+  for (let k = 0; k < kernelRe.length; k++) {
+    const dx = start + (k - points + 1) * spacing;
+    const rho = Math.sqrt(dx * dx + depth * depth);
+    const weight = spacing / Math.sqrt(rho);
+    kernelRe[k] = Math.cos(K * rho) * weight;
+    kernelIm[k] = -Math.sin(K * rho) * weight;
+  }
+  for (let i = 0; i < points; i++) {
+    const shift = points - 1 - i;
+    let sumRe = 0;
+    let sumIm = 0;
+    for (let j = 0; j < samples; j++) {
+      const sr = source.re[j] ?? 0;
+      const si = source.im[j] ?? 0;
+      const c = kernelRe[j + shift] ?? 0;
+      const s = kernelIm[j + shift] ?? 0;
+      sumRe += sr * c - si * s;
+      sumIm += sr * s + si * c;
+    }
+    out[i] = sumRe * sumRe + sumIm * sumIm;
+  }
+}
+
+/** The reconstructed image of one object, measured along x at the object's depth. */
+export type FocusMeasurement = {
+  /** Full width at half maximum (λ). */
+  readonly width: number;
+  readonly peak: number;
+  /** Mean intensity of the profile the image was measured on. */
+  readonly mean: number;
+};
+
+/**
+ * Measures the brightest local maximum within PEAK_SEARCH of the object, or
+ * returns null when there is none.
+ */
+export function measureFocus(
+  source: ReconstructionSource,
   film: FilmRecord,
   object: HologramObject,
-  window: number = HOLOGRAM_SETTINGS.DEFAULT_WINDOW,
-  step: number = HOLOGRAM_SETTINGS.DEFAULT_STEP,
-): number {
+): FocusMeasurement | null {
+  const window = HOLOGRAM_SETTINGS.PROFILE_WINDOW;
+  const step = HOLOGRAM_SETTINGS.PROFILE_STEP;
   const count = roundSymmetric((2 * window) / step) + 1;
   const values = new Float64Array(count);
-  let peakIndex = 0;
+  let total = 0;
   for (let i = 0; i < count; i++) {
     const value = reconstructedIntensity(source, film, object.x - window + i * step, object.depth);
     values[i] = value;
-    if (value > (values[peakIndex] ?? 0)) {
+    total += value;
+  }
+
+  const middle = (count - 1) / 2;
+  const reach = roundSymmetric(HOLOGRAM_SETTINGS.PEAK_SEARCH / step);
+  let peakIndex = -1;
+  for (let i = middle - reach; i <= middle + reach; i++) {
+    const value = values[i] ?? 0;
+    const isLocalMaximum = value > 0 && value >= (values[i - 1] ?? 0) && value >= (values[i + 1] ?? 0);
+    if (isLocalMaximum && value > (values[peakIndex] ?? 0)) {
       peakIndex = i;
     }
   }
-  const half = (values[peakIndex] ?? 0) / 2;
+  if (peakIndex < 0) {
+    return null;
+  }
+
+  const peak = values[peakIndex] ?? 0;
+  const half = peak / 2;
   const crossing = (direction: 1 | -1): number => {
     let i = peakIndex;
     while (i + direction >= 0 && i + direction < count && (values[i + direction] ?? 0) > half) {
@@ -234,17 +298,18 @@ export function focusWidth(
     const fraction = inside === outside ? 0 : (inside - half) / (inside - outside);
     return (i + direction * fraction) * step;
   };
-  return Math.abs(crossing(1) - crossing(-1));
+  return { width: Math.abs(crossing(1) - crossing(-1)), peak: peak, mean: total / count };
 }
 
 /**
- * Expected focus width for a film aperture of width W at distance z:
- * the slit-diffraction FWHM 0.886 λ/(sin θ) with sin θ the aperture's
- * half-angle sine, used only for the "about" readout.
+ * Expected width (FWHM along x) of the image of `object` made by the film between
+ * `filmMin` and `filmMax`: 0.886 λ/(sin θ₂ − sin θ₁), with θ₁ and θ₂ the directions
+ * from the object to the film's two edges. For an object facing the middle of the
+ * film this is 0.886 λ/(2 sin α), α being the film's half-angle.
  */
-export function expectedFocusWidth(apertureWidth: number, depth: number): number {
-  const halfAngleSine = apertureWidth / 2 / Math.hypot(apertureWidth / 2, depth);
-  return 0.886 / (2 * halfAngleSine);
+export function expectedFocusWidth(filmMin: number, filmMax: number, object: HologramObject): number {
+  const sine = (edge: number): number => (edge - object.x) / Math.hypot(edge - object.x, object.depth);
+  return SLIT_FWHM_OVER_LAMBDA_OVER_WIDTH / (sine(filmMax) - sine(filmMin));
 }
 
 /**

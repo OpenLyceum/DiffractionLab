@@ -15,6 +15,8 @@ import {
   missingOrders,
   orderSinTheta,
   resolvingPower,
+  sampleGratingIntensity,
+  sampleResolvingPowerProfiles,
 } from "../src/common/model/fraunhofer.js";
 import { phasorChain, resultantLength } from "../src/common/model/phasorChain.js";
 
@@ -72,6 +74,15 @@ describe("double slit worked example (l.277): a = 0.0200 mm, d = 0.100 mm", () =
   it("misses only multiples of 5 when d/a = 5/2", () => {
     expect(missingOrders(5, 2, 11)).toEqual([5, 10]);
   });
+  it("finds every missing order, however high", () => {
+    expect(missingOrders(100, 2, maxOrder(100, LAMBDA))).toEqual([50, 100, 150]);
+  });
+  it("tolerates a ratio d/a that is not quite an integer", () => {
+    expect(missingOrders(10, 5.01, 6)).toEqual([2, 4, 6]);
+    expect(fringesInCentralEnvelope(10, 5.01)).toBe(3);
+    expect(fringesInCentralEnvelope(10, 4.99)).toBe(3);
+    expect(missingOrders(10, 4.79, 6)).toEqual([]);
+  });
 });
 
 describe("grating spectrum worked example (l.354): 5000 lines/cm", () => {
@@ -100,5 +111,65 @@ describe("resolving power (l.315, l.336)", () => {
   it("needs 982 lines for the sodium doublet in first order", () => {
     expect(linesToResolve(589.0, 0.6, 1)).toBe(982);
     expect(linesToResolve(589.0, 0.6, 2)).toBe(491);
+  });
+});
+
+describe("sampled grating pattern", () => {
+  const A = 2; // µm
+  const COLUMNS = 800;
+  const HALF_RANGE = (2.5 * LAMBDA) / A;
+
+  it.each([
+    [4, 10],
+    [40, 10],
+    [4, 100],
+    [40, 100],
+  ])("draws every peak at its true height for N = %i, d = %i µm", (n, d) => {
+    const strip = new Float32Array(COLUMNS);
+    const { intensity } = sampleGratingIntensity(-HALF_RANGE, HALF_RANGE, 1600, COLUMNS, n, d, A, LAMBDA, 1, strip);
+    const halfWidth = LAMBDA / (n * d);
+    for (let m = 0; orderSinTheta(m, d, LAMBDA) < HALF_RANGE; m++) {
+      const s = orderSinTheta(m, d, LAMBDA);
+      const envelope = envelopeIntensity(s, A, LAMBDA);
+      if (envelope < 0.02) {
+        continue;
+      }
+      const drawn = Math.max(...intensity.filter((p) => Math.abs(p.x - s) < halfWidth).map((p) => p.y));
+      expect(drawn / envelope).toBeGreaterThan(0.999);
+      expect(drawn / envelope).toBeLessThan(1.1);
+      const column = Math.min(COLUMNS - 1, Math.floor(((s + HALF_RANGE) / (2 * HALF_RANGE)) * COLUMNS));
+      expect((strip[column] ?? 0) / envelope).toBeGreaterThan(0.999);
+    }
+  });
+
+  it("returns samples in order across the axis", () => {
+    const { intensity } = sampleGratingIntensity(-1, 1, 50, 10, 5, 3, 1, LAMBDA, 1, new Float32Array(10));
+    expect(intensity[0]?.x).toBe(-1);
+    expect(intensity.at(-1)?.x).toBe(1);
+    expect(intensity.every((p, i) => i === 0 || p.x >= (intensity[i - 1]?.x ?? 0))).toBe(true);
+  });
+});
+
+describe("sampled line profiles", () => {
+  const sample = (lambda: number, delta: number, ruling: number, order: number, n: number) =>
+    sampleResolvingPowerProfiles(order, n, 1e6 / ruling, lambda, lambda + delta, 600, 81, 4, 3, 4, 1);
+
+  it.each([
+    [589, 5, 600, 2, 10000],
+    [577, 2.1, 300, 3, 10000],
+    [400, 5, 100, 4, 10000],
+    [589, 0.6, 600, 1, 300],
+  ])("draws both peaks at full height for λ = %d, Δλ = %d, %i lines/mm, m = %i, N = %i", (...setup) => {
+    const { first, second } = sample(...setup);
+    expect(Math.max(...first.map((p) => p.y))).toBeCloseTo(1, 3);
+    expect(Math.max(...second.map((p) => p.y))).toBeCloseTo(1, 3);
+  });
+
+  it("keeps the window inside ±90°", () => {
+    const { centreRadians, minOffsetRadians, maxOffsetRadians, first } = sample(589, 0.6, 1690, 1, 10);
+    expect(centreRadians + minOffsetRadians).toBeGreaterThanOrEqual(-Math.PI / 2 - 1e-12);
+    expect(centreRadians + maxOffsetRadians).toBeLessThanOrEqual(Math.PI / 2 + 1e-12);
+    expect(first[0]?.x).toBeCloseTo(minOffsetRadians, 12);
+    expect(first.at(-1)?.x).toBeCloseTo(maxOffsetRadians, 12);
   });
 });

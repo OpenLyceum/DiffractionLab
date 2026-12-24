@@ -93,3 +93,24 @@ export const formatIntensity = (value: number): string =>
   Math.abs(value) < CHART_TICKS.SCIENTIFIC_THRESHOLD
     ? "0"
     : formatSignificant(value, CONTROLS.DEFAULT_SIGNIFICANT_FIGURES);
+
+/** The horizontal extent of a label, and whether it must be shown. */
+export type LabelExtent = {
+  readonly left: number;
+  readonly right: number;
+  readonly required: boolean;
+};
+
+/**
+ * Chooses which labels to show so that none comes closer than `spacing` to another:
+ * the required ones first, then the rest in the order given. Returns one flag per label.
+ */
+export const selectLabels = (labels: readonly LabelExtent[], spacing: number): boolean[] => {
+  const shown = labels.map((label) => label.required);
+  labels.forEach((label, index) => {
+    shown[index] ||= labels.every(
+      (other, i) => !shown[i] || label.left >= other.right + spacing || label.right <= other.left - spacing,
+    );
+  });
+  return shown;
+};

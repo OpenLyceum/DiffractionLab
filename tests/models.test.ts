@@ -2,6 +2,7 @@
  * Tests for the screen models: derived quantities, presets and the
  * frame-by-frame hologram reconstruction.
  */
+import { Vector2 } from "scenerystack/dot";
 import { describe, expect, it } from "vitest";
 import { APERTURE_PRESETS, CircularApertureModel } from "../src/circular-aperture/model/CircularApertureModel.js";
 import { GratingsModel } from "../src/gratings/model/GratingsModel.js";
@@ -58,6 +59,30 @@ describe("ResolvingPowerModel", () => {
   });
 });
 
+describe("ResolvingPowerModel limits", () => {
+  it("has no verdict for an order that does not exist", () => {
+    const model = new ResolvingPowerModel();
+    model.illuminatedLinesProperty.value = 3000;
+    model.rulingProperty.value = 1800;
+    expect(model.orderAvailableProperty.value).toBe(false);
+    expect(model.verdictProperty.value).toBe("unavailable");
+    expect(model.canJustResolveProperty.value).toBe(false);
+    model.justResolve();
+    expect(model.illuminatedLinesProperty.value).toBe(3000);
+    model.rulingProperty.value = 600;
+    expect(model.verdictProperty.value).toBe("resolved");
+  });
+
+  it("does not offer to resolve a pair that needs too many lines", () => {
+    const model = new ResolvingPowerModel();
+    model.separationProperty.value = 0.01;
+    expect(model.linesNeededProperty.value).toBe(58900);
+    expect(model.canJustResolveProperty.value).toBe(false);
+    model.justResolve();
+    expect(model.illuminatedLinesProperty.value).toBe(300);
+  });
+});
+
 describe("CircularApertureModel", () => {
   it("gives the eye a 34.6″ Rayleigh angle", () => {
     const model = new CircularApertureModel();
@@ -102,11 +127,68 @@ describe("HolographyModel", () => {
   it("restarts the reconstruction when the film is cut", () => {
     const model = new HolographyModel();
     model.completeReconstruction();
-    const whole = model.focusWidthProperty.value ?? 0;
+    const whole = Number(model.focusWidthProperty.value);
     model.halfFilmProperty.value = true;
     expect(model.reconstructionProgressProperty.value).toBe(0);
     model.completeReconstruction();
-    expect(model.focusWidthProperty.value ?? 0).toBeGreaterThan(1.5 * whole);
+    expect(Number(model.focusWidthProperty.value)).toBeGreaterThan(1.5 * whole);
+    model.dispose();
+  });
+
+  it.each([
+    [-25, 160],
+    [-25, 100],
+    [0.5, 70],
+    [0.25, 70],
+  ])("shows a focus at (%d, %d) near its true brightness", (x, depth) => {
+    const model = new HolographyModel();
+    model.objectCountProperty.value = 1;
+    for (const property of model.objectPositionProperties) {
+      property.value = new Vector2(x, depth);
+    }
+    model.completeReconstruction();
+    const brightest = model.reconstruction.reduce((best, value) => Math.max(best, value), 0);
+    // reconstructionGain is 1 / (intensity at the object), which the map must reach.
+    expect(brightest * model.reconstructionGain).toBeGreaterThan(0.85);
+    expect(brightest * model.reconstructionGain).toBeLessThan(1.1);
+    model.dispose();
+  });
+
+  it("forms no image without fringes, and stays dark", () => {
+    const model = new HolographyModel();
+    model.objectCountProperty.value = 1;
+    const [first] = model.objectPositionProperties;
+    if (!first) {
+      throw new Error("missing object");
+    }
+    first.value = new Vector2(0, 290);
+    model.coherenceLengthProperty.value = 10;
+    for (const blocked of [true, false]) {
+      model.blockZeroOrderProperty.value = blocked;
+      model.completeReconstruction();
+      expect(model.focusWidthProperty.value).toBe("noImage");
+    }
+    model.blockZeroOrderProperty.value = true;
+    model.completeReconstruction();
+    const brightest = model.reconstruction.reduce((best, value) => Math.max(best, value), 0);
+    expect(brightest * model.reconstructionGain).toBeLessThan(0.001);
+    model.dispose();
+  });
+
+  it("forms an image everywhere an object can be when the light is coherent", () => {
+    const model = new HolographyModel();
+    const [first] = model.objectPositionProperties;
+    if (!first) {
+      throw new Error("missing object");
+    }
+    for (const half of [false, true]) {
+      model.halfFilmProperty.value = half;
+      for (const position of [new Vector2(-80, 70), new Vector2(80, 70), new Vector2(80, 290), new Vector2(0, 180)]) {
+        first.value = position;
+        model.completeReconstruction();
+        expect(model.focusWidthProperty.value).toBeTypeOf("number");
+      }
+    }
     model.dispose();
   });
 });

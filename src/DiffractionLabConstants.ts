@@ -72,6 +72,10 @@ export const CONTROLS = {
   DEFAULT_SIGNIFICANT_FIGURES: 3,
   /** Log-slider arrow step in decades when none is supplied. */
   LOG_DELTA_DEFAULT: 0.02,
+  /** Round leading figures a snapping logarithmic slider settles on. */
+  ROUND_VALUES: [1, 1.5, 2, 2.5, 3, 4, 5, 6, 7, 8, 9, 10] as const,
+  /** How close (in decades) a snapping slider must be to a round value: half its arrow step. */
+  ROUND_VALUE_TOLERANCE: 0.01,
   /** Linear-slider arrow step as a fraction of the range when none is supplied. */
   LINEAR_DELTA_FRACTION: 100,
 } as const;
@@ -162,6 +166,12 @@ export const HOLOGRAPHY_ICON = {
 /** Visible wavelength range offered by every wavelength control (nm). */
 export const WAVELENGTH_RANGE_NM = new Range(380, 750);
 
+/**
+ * Wavelength (nm) beyond which the drawn hue stays constant. The chromaticity of deep-red light
+ * barely changes there, while the Gaussian colour-matching fits drift toward green.
+ */
+export const LONG_WAVELENGTH_HUE_LIMIT_NM = 680;
+
 /** Arcseconds per radian. */
 export const ARCSEC_PER_RADIAN = (180 / Math.PI) * 3600;
 
@@ -209,14 +219,14 @@ export const GRATINGS_AXIS_ENVELOPE_ZEROS = 2.5;
 /** Seconds for the sweep to advance φ by 2π (one order). */
 export const PHASE_SWEEP_PERIOD = 8;
 
-/** Samples across the Gratings chart and screen strip. */
+/** Evenly spaced samples across the Gratings chart; each order adds PEAK_SAMPLE_OFFSETS more. */
 export const GRATINGS_CHART_SAMPLES = 1600;
 
 /** Default cursor as a fraction of the way to the first order. */
 export const GRATINGS_CURSOR_ORDER_FRACTION = 0.15;
 
-/** Cap on missing-order marks drawn (orders beyond this are off-chart). */
-export const GRATINGS_MISSING_ORDER_CAP = 60;
+/** Missing orders listed by number in the readout; any further ones become "…". */
+export const GRATINGS_MISSING_ORDERS_LISTED = 5;
 
 /** Gratings screen layout and drawing (px); y-scale and dash are dimensionless. */
 export const GRATINGS_LAYOUT = {
@@ -291,8 +301,14 @@ export const MAX_ORDER_BUTTON = 4;
 /** R/(λ/Δλ) within this fraction of 1 reads as "just resolved". */
 export const JUST_RESOLVED_TOLERANCE = 0.05;
 
-/** Samples across the zoomed line-profile chart. */
+/** Evenly spaced samples across the zoomed line-profile chart. */
 export const RESOLVING_CHART_SAMPLES = 600;
+
+/** Extra samples packed around each line of that chart. Odd, so that one falls on the peak. */
+export const RESOLVING_PEAK_SAMPLES = 81;
+
+/** Half-width of that packed region, in line widths. */
+export const RESOLVING_PEAK_LINE_WIDTHS = 4;
 
 /**
  * Named spectral-line presets (nm): Sodium D2/D1, mercury yellow, H/D α.
@@ -347,11 +363,14 @@ export const RESOLVING_LAYOUT = {
   ORDER_ROW_SPACING: 10,
   ORDER_LABEL_MAX_WIDTH: 80,
   JUST_RESOLVE_BUTTON_WIDTH: 230,
+  LINES_NEEDED_MAX_WIDTH: 240,
   CONTROLS_SPACING: 10,
   PRESET_ROW_SPACING: 6,
   STRIP_LINE_INSET: 2,
   STRIP_LINE_WIDTH: 2,
   ORDER_LABEL_GAP: 2,
+  /** Smallest space between neighbouring order labels; labels that would come closer are left out. */
+  ORDER_LABEL_SPACING: 4,
   WINDOW_MIN_WIDTH: 6,
   WINDOW_OUTSET: 2,
   WINDOW_LINE_WIDTH: 1.5,
@@ -393,6 +412,9 @@ export const AIRY_GAUSSIAN_SIGMA_OVER_LAMBDA_OVER_D = 0.42;
 
 /** FWHM / σ for a Gaussian. */
 export const GAUSSIAN_FWHM_PER_SIGMA = 2 * Math.sqrt(2 * Math.LN2);
+
+/** FWHM of a slit's (or line aperture's) sinc² pattern, as a fraction of λ/(aperture width). */
+export const SLIT_FWHM_OVER_LAMBDA_OVER_WIDTH = 0.886;
 
 /** Book presets for the Circular Aperture screen. */
 export const APERTURE_PRESET_VALUES = {
@@ -468,13 +490,16 @@ export const REFERENCE_ANGLE_DEFAULT_DEG = 25;
 /** Coherence length (λ), on a logarithmic slider; the maximum acts as a laser. */
 export const COHERENCE_LENGTH_RANGE = new Range(10, 10000);
 
-/** Reconstruction grid: the region in front of the film it covers (λ) and its cell size. */
+/** Reconstruction grid: the region in front of the film it covers (λ) and its cell sizes. */
 export const RECONSTRUCTION_X_RANGE = new Range(-100, 100);
 export const RECONSTRUCTION_DEPTH_RANGE = new Range(20, 300);
-export const RECONSTRUCTION_CELL = 1.5;
+/** Cell size along x (λ), a whole number of film samples; each cell holds the brightest point sampled in it. */
+export const RECONSTRUCTION_X_CELL = 0.5;
+/** Cell size along depth (λ). A focus is several times longer in depth than it is wide. */
+export const RECONSTRUCTION_DEPTH_CELL = 1;
 
-/** Reconstruction-grid points computed per animation frame, so the UI stays responsive. */
-export const RECONSTRUCTION_POINTS_PER_FRAME = 1600;
+/** Reconstruction-grid rows (depths) computed per animation frame, so the UI stays responsive. */
+export const RECONSTRUCTION_ROWS_PER_FRAME = 14;
 
 /** Width of the film close-up (λ). */
 export const FILM_CLOSE_UP_WIDTH = 24;
@@ -561,10 +586,16 @@ export const AIRY_SETTINGS = {
 
 /** Settings for common/model/hologram.ts. */
 export const HOLOGRAM_SETTINGS = {
-  /** Default window (wavelengths). */
-  DEFAULT_WINDOW: 30,
-  /** Default step (wavelengths). */
-  DEFAULT_STEP: 0.25,
+  /** Half-width of the profile measured through an image (wavelengths). */
+  PROFILE_WINDOW: 30,
+  /** Step of that profile (wavelengths). */
+  PROFILE_STEP: 0.25,
+  /** The image's peak lies within this distance of the object (wavelengths). */
+  PEAK_SEARCH: 3,
+  /** Fainter than this fraction of the fully coherent image, an object forms no image. */
+  MIN_IMAGE_FRACTION: 0.05,
+  /** An image's peak is at least this many times the mean of the profile through it. */
+  MIN_IMAGE_CONTRAST: 3,
 } as const;
 
 /** Settings for common/view/spectralColor.ts. Layout lengths are in px; counts and ratios are dimensionless. */
@@ -601,8 +632,16 @@ export const RESOLVING_POWER_SCREEN_VIEW_SETTINGS = {
 export const FRAUNHOFER_NUMERICS = {
   /** Tolerance for rounding diffraction orders (dimensionless). */
   ORDER_EPSILON: 1e-9,
-  /** Envelope zero coincidence tolerance in order units. */
-  MISSING_ORDER_EPSILON: 1e-6,
+  /** A missing order lies within this distance of an envelope zero (in units of λ/a). */
+  MISSING_ORDER_OFFSET: 0.05,
+  /** The envelope at a missing order is below this fraction of its central value. */
+  MISSING_ORDER_INTENSITY: 1e-3,
+  /** Chart samples added around each principal maximum, in units of its half-width λ/(Nd). */
+  PEAK_SAMPLE_OFFSETS: [-1, -0.75, -0.5, -0.25, 0, 0.25, 0.5, 0.75, 1] as const,
+  /** Strip samples per secondary maximum. */
+  STRIP_SAMPLES_PER_LOBE: 2,
+  /** Orders closer together than this many strip columns are drawn as one filled band. */
+  STRIP_BAND_COLUMNS: 4,
   /** Near-zero array-factor denominator threshold (dimensionless). */
   DENOMINATOR_EPSILON: 1e-9,
 } as const;
@@ -641,6 +680,7 @@ export const CIRCULAR_APERTURE_SCREEN_VIEW_SETTINGS = {
 /** Component dimensions in px; ratios and control steps are dimensionless; precision counts digits. */
 export const CIRCULAR_APERTURE_SCREEN_SUMMARY_CONTENT_SETTINGS = {
   VALUE_FORMAT_SIGNIFICANT_DIGITS: 3, // digits
+  DIP_SIGNIFICANT_DIGITS: 2, // digits
 } as const;
 
 DiffractionLabNamespace.register("DiffractionLabConstants", {

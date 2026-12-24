@@ -29,7 +29,13 @@ export class CircularApertureScreenSummaryContent extends ScreenSummaryContent {
         model.rayleighAngleProperty,
         model.separationRatioProperty,
         model.verdictProperty,
+        model.seeingProperty,
+        model.dipProperty,
         a11y.currentDetailsPatternStringProperty,
+        a11y.seeingOnStringProperty,
+        a11y.seeingOffStringProperty,
+        a11y.dipPatternStringProperty,
+        a11y.noDipStringProperty,
         strings.resolvedStringProperty,
         strings.justResolvedStringProperty,
         strings.unresolvedStringProperty,
@@ -58,6 +64,18 @@ export class CircularApertureScreenSummaryContent extends ScreenSummaryContent {
               CIRCULAR_APERTURE_SCREEN_SUMMARY_CONTENT_SETTINGS.VALUE_FORMAT_SIGNIFICANT_DIGITS,
             ),
           ),
+          seeing: model.seeingProperty.value ? a11y.seeingOnStringProperty.value : a11y.seeingOffStringProperty.value,
+          dip:
+            model.dipProperty.value > 0
+              ? StringUtils.fillIn(a11y.dipPatternStringProperty.value, {
+                  value: toPlainText(
+                    formatSignificant(
+                      100 * model.dipProperty.value,
+                      CIRCULAR_APERTURE_SCREEN_SUMMARY_CONTENT_SETTINGS.DIP_SIGNIFICANT_DIGITS,
+                    ),
+                  ),
+                })
+              : a11y.noDipStringProperty.value,
           verdict:
             verdict === "resolved"
               ? strings.resolvedStringProperty.value

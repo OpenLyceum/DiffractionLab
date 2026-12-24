@@ -27,7 +27,8 @@ import { SPECTRAL_COLOR_SETTINGS } from "../../DiffractionLabConstants.js";
  * The colour matching functions are the multi-lobe Gaussian fits from Wyman,
  * Sloan & Shirley, "Simple Analytic Approximations to the CIE XYZ Color Matching
  * Functions" (JCGT 2013), accurate to well under a percent across the visible
- * band and far cheaper than a table lookup.
+ * band and far cheaper than a table lookup. Beyond about 680 nm the fitted ȳ
+ * exceeds x̄ and the hue drifts toward green, so lightColor.ts holds it there.
  */
 
 /** A single Gaussian lobe, skewed by having a different width on each side. */

@@ -23,6 +23,7 @@ import {
   Checkbox,
   type CheckboxOptions,
   RectangularPushButton,
+  type RectangularPushButtonOptions,
   RectangularRadioButtonGroup,
   type RectangularRadioButtonGroupItem,
 } from "scenerystack/sun";
@@ -47,6 +48,8 @@ export type CreateNumberControlOptions = {
   delta?: number;
   /** Move the slider on a log₁₀ scale. */
   logarithmic?: boolean;
+  /** A logarithmic slider settles on round values (1, 1.5, 2, 2.5, 3, 4, 5 …) when it comes close to one. */
+  snapToRoundValues?: boolean;
   /** The Property holds integers: a logarithmic slider rounds to whole numbers. */
   integer?: boolean;
   /** Accessible name; defaults to the visible title. */
@@ -64,14 +67,29 @@ const roundToFigures = (value: number, significantFigures: number): number =>
   value === 0 ? 0 : Number(value.toPrecision(significantFigures));
 
 /**
+ * The round value (1, 1.5, 2, 2.5, 3, 4, 5 … × 10ⁿ) within ROUND_VALUE_TOLERANCE decades of
+ * `value`, or `value` itself. A logarithmic slider's own steps would otherwise miss them (5.01, not 5).
+ */
+export function snapToRoundValue(value: number): number {
+  const decade = Math.floor(Math.log10(value));
+  for (const round of CONTROLS.ROUND_VALUES) {
+    // toPrecision removes the binary residue of the multiplication (3 × 10⁻¹ → 0.3).
+    const candidate = roundToFigures(round * 10 ** decade, 2);
+    if (Math.abs(Math.log10(value / candidate)) <= CONTROLS.ROUND_VALUE_TOLERANCE) {
+      return candidate;
+    }
+  }
+  return value;
+}
+
+/**
  * A log₁₀ proxyProperty of `property` for a logarithmic slider, kept in step both ways.
- * A value the proxyProperty sets is rounded to the readout's figures and kept in range.
+ * `toValue` turns the slider's position into the value to set.
  */
 function createLogarithmicProxy(
   property: PhetioProperty<number>,
   range: Range,
-  figures: number,
-  integer: boolean,
+  toValue: (log: number) => number,
 ): NumberProperty {
   const proxyProperty = new NumberProperty(Math.log10(property.value), {
     range: new Range(Math.log10(range.min), Math.log10(range.max)),
@@ -80,8 +98,7 @@ function createLogarithmicProxy(
   proxyProperty.lazyLink((log) => {
     if (!updating) {
       updating = true;
-      const value = roundToFigures(10 ** log, figures);
-      property.value = range.constrainValue(integer ? roundSymmetric(value) : value);
+      property.value = toValue(log);
       updating = false;
     }
   });
@@ -105,14 +122,20 @@ export function createNumberControl(
   const logarithmic = options.logarithmic ?? false;
   const units = StringManager.getInstance().getUnitStrings();
 
-  const controlledProperty = logarithmic
-    ? createLogarithmicProxy(numberProperty, range, figures, options.integer ?? false)
-    : numberProperty;
+  // The slider's position as the value it stands for: rounded to the readout's figures and kept in range.
+  const toValue = (controlled: number): number => {
+    if (!logarithmic) {
+      return controlled;
+    }
+    const rounded = roundToFigures(10 ** controlled, figures);
+    const snapped = options.snapToRoundValues ? snapToRoundValue(rounded) : rounded;
+    return range.constrainValue(options.integer ? roundSymmetric(snapped) : snapped);
+  };
+  const controlledProperty = logarithmic ? createLogarithmicProxy(numberProperty, range, toValue) : numberProperty;
   const controlledRange = logarithmic ? new Range(Math.log10(range.min), Math.log10(range.max)) : range;
   const delta =
     options.delta ??
     (logarithmic ? CONTROLS.LOG_DELTA_DEFAULT : (range.max - range.min) / CONTROLS.LINEAR_DELTA_FRACTION);
-  const toValue = (controlled: number): number => (logarithmic ? range.constrainValue(10 ** controlled) : controlled);
 
   const unitsProperty = options.unitsProperty;
   const format = (controlled: number): string => {
@@ -210,6 +233,7 @@ export function createTextButton(
   labelProperty: TReadOnlyProperty<string>,
   listener: () => void,
   maxTextWidth: number = CONTROLS.BUTTON_TEXT_MAX_WIDTH,
+  options?: RectangularPushButtonOptions,
 ): RectangularPushButton {
   return new RectangularPushButton({
     ...FLAT_PANEL_PUSH_BUTTON_OPTIONS,
@@ -218,6 +242,7 @@ export function createTextButton(
     accessibleName: labelProperty,
     xMargin: CONTROLS.BUTTON_X_MARGIN,
     yMargin: CONTROLS.BUTTON_Y_MARGIN,
+    ...options,
   });
 }
 

@@ -30,7 +30,7 @@ import {
 } from "../../common/model/fraunhofer.js";
 import { type PhasorChain, phasorChain } from "../../common/model/phasorChain.js";
 import { ChartFrameNode } from "../../common/view/ChartFrameNode.js";
-import { formatIntensity, formatSignificant } from "../../common/view/chartUtils.js";
+import { formatIntensity, formatSignificant, toPlainText } from "../../common/view/chartUtils.js";
 import { createCheckbox, createEquationNode, createNumberControl, createReadout } from "../../common/view/controls.js";
 import { IntensityImageNode } from "../../common/view/IntensityImageNode.js";
 import { lightRgb } from "../../common/view/lightColor.js";
@@ -39,7 +39,6 @@ import {
   FONTS,
   GRATINGS_CHART_SAMPLES,
   GRATINGS_LAYOUT,
-  GRATINGS_MISSING_ORDER_CAP,
   SCREEN_VIEW_MARGIN,
   SLIT_COUNT_RANGE,
   SLIT_SPACING_RANGE_UM,
@@ -289,7 +288,7 @@ export class GratingsScreenView extends ScreenView {
       strings.slitSpacingStringProperty,
       model.slitSpacingProperty,
       SLIT_SPACING_RANGE_UM,
-      { logarithmic: true, unitsProperty: units.micrometresStringProperty },
+      { logarithmic: true, snapToRoundValues: true, unitsProperty: units.micrometresStringProperty },
     );
     const widthControl = createNumberControl(
       strings.slitWidthStringProperty,
@@ -297,6 +296,7 @@ export class GratingsScreenView extends ScreenView {
       SLIT_WIDTH_RANGE_UM,
       {
         logarithmic: true,
+        snapToRoundValues: true,
         unitsProperty: units.micrometresStringProperty,
         // The slider moves in log₁₀ units, so its enabled range does too.
         numberControlOptions: {
@@ -382,7 +382,7 @@ export class GratingsScreenView extends ScreenView {
 
         // A red tick under each missing order inside the chart.
         const marks = new Shape();
-        for (const m of missingOrders(d, a, Math.min(GRATINGS_MISSING_ORDER_CAP, maxOrder(d, lambda)))) {
+        for (const m of missingOrders(d, a, maxOrder(d, lambda))) {
           for (const sign of [-1, 1]) {
             const s = sign * orderSinTheta(m, d, lambda);
             if (range.contains(s)) {
@@ -447,8 +447,8 @@ export class GratingsScreenView extends ScreenView {
       }
       const last = chainProperty.value.points[chainProperty.value.points.length - 1] ?? { x: 0, y: 0 };
       cursorUtterance.alert = StringUtils.fillIn(a11y.responses.cursorMovedStringProperty.value, {
-        sinTheta: formatSignificant(sinTheta, GRATINGS_SCREEN_VIEW_SETTINGS.PHI_READOUT_PROPERTY_DIGITS),
-        intensity: formatIntensity(last.x * last.x + last.y * last.y),
+        sinTheta: toPlainText(formatSignificant(sinTheta, GRATINGS_SCREEN_VIEW_SETTINGS.PHI_READOUT_PROPERTY_DIGITS)),
+        intensity: toPlainText(formatIntensity(last.x * last.x + last.y * last.y)),
       });
       this.addAccessibleContextResponse(cursorUtterance);
     };

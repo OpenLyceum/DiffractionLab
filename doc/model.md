@@ -68,7 +68,8 @@ only 1/N of the way to the next principal maximum, which is why the maxima narro
 (Fig. ch04-phasors). Beyond the first envelope zero sinc(β/2) is negative, so every phasor
 reverses. The **sweep** moves the cursor at one order (φ advancing by 2π) every 8 s.
 
-**Missing orders** are the orders m ≠ 0 where m·a/d is an integer: they fall on an envelope zero.
+**Missing orders** are the orders m ≠ 0 where m·a/d is an integer: they fall on an envelope zero. An
+order that lies within 0.05 of a zero, where the envelope is below 10⁻³, also counts as missing.
 For d = 5a (the book's worked example) orders ±5, ±10, … are missing, and 2q − 1 = 9 bright
 fringes lie inside the central envelope. Both are shown.
 
@@ -108,7 +109,8 @@ the first dark ring of the other, at θ_R = 1.22 λ/D, and the dip midway betwee
 then 26.5 % (the book says "about 26 %"). The verdict uses the separation within ±5 % of θ_R.
 
 **Compare: slit of width D** draws the same pair through a slit of width D, whose first zero is at
-λ/D. The only difference is the factor 1.22.
+λ/D. The only difference is the factor 1.22. With seeing on, the slit's image is blurred by the same
+seeing disk.
 
 **Atmospheric seeing (1″)** replaces the Airy pattern with the long-exposure seeing disk: a
 Gaussian whose width combines, in quadrature, a 1″ FWHM and the Gaussian equivalent of the Airy
@@ -150,7 +152,9 @@ the undiffracted beam, as a spatial filter would.
 **Cut film in half** removes the x > 0 half. Every part of the film received light from every
 object, so all the images remain, but the aperture is half as wide and each focus is about twice
 as wide. The readouts give the measured width of object 1's image (FWHM along x) and the aperture
-estimate 0.886 λz/W, the slit-diffraction width for an aperture W at distance z.
+estimate 0.886 λ/(sin θ₂ − sin θ₁), where θ₁ and θ₂ are the directions from the object to the two
+edges of the film. For a distant object facing the middle of a film of width W this is 0.886 λz/W. When
+the coherence is too short to record fringes, the readout says that there is no image.
 
 ## Simplifications and assumptions
 

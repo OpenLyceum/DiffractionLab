@@ -16,6 +16,7 @@ import {
   GAUSSIAN_FWHM_PER_SIGMA,
   NEAR_ZERO_AIRY,
   NEAR_ZERO_SINC,
+  SLIT_FWHM_OVER_LAMBDA_OVER_WIDTH,
 } from "../../DiffractionLabConstants.js";
 
 /**
@@ -100,8 +101,17 @@ function slitIntensityInSlitUnits(r: number): number {
   return s * s;
 }
 
+/** Gaussian σ, in Rayleigh units, with the same FWHM as the core of a slit's sinc² pattern. */
+const SLIT_GAUSSIAN_SIGMA_IN_RAYLEIGH = SLIT_FWHM_OVER_LAMBDA_OVER_WIDTH / GAUSSIAN_FWHM_PER_SIGMA / RAYLEIGH_FACTOR;
+
 /** Ratio of the Gaussian σ to the Rayleigh angle for the best-fit Gaussian to the Airy core. */
 const AIRY_GAUSSIAN_SIGMA_IN_RAYLEIGH = AIRY_GAUSSIAN_SIGMA_OVER_LAMBDA_OVER_D / RAYLEIGH_FACTOR;
+
+/** The seeing disk: a Gaussian combining the seeing FWHM and a core of width `coreSigma` in quadrature. */
+function seeingDisk(r: number, seeingFwhmInRayleigh: number, coreSigma: number): number {
+  const sigmaSeeing = seeingFwhmInRayleigh / GAUSSIAN_FWHM_PER_SIGMA;
+  return Math.exp((-r * r) / (2 * (sigmaSeeing * sigmaSeeing + coreSigma * coreSigma)));
+}
 
 /**
  * A point-spread function of angular radius r, in units of the Rayleigh angle.
@@ -116,9 +126,17 @@ export function pointSpreadFunction(r: number, seeingFwhmInRayleigh: number): nu
   if (seeingFwhmInRayleigh <= 0) {
     return airyIntensityInRayleighUnits(r);
   }
-  const sigmaSeeing = seeingFwhmInRayleigh / GAUSSIAN_FWHM_PER_SIGMA;
-  const sigma2 = sigmaSeeing * sigmaSeeing + AIRY_GAUSSIAN_SIGMA_IN_RAYLEIGH * AIRY_GAUSSIAN_SIGMA_IN_RAYLEIGH;
-  return Math.exp((-r * r) / (2 * sigma2));
+  return seeingDisk(r, seeingFwhmInRayleigh, AIRY_GAUSSIAN_SIGMA_IN_RAYLEIGH);
+}
+
+/**
+ * The same for a slit as wide as the aperture: sinc² with its first zero at
+ * λ/D = θ_R / 1.22, or blurred by the same seeing.
+ */
+function slitSpreadFunction(r: number, seeingFwhmInRayleigh: number): number {
+  return seeingFwhmInRayleigh > 0
+    ? seeingDisk(r, seeingFwhmInRayleigh, SLIT_GAUSSIAN_SIGMA_IN_RAYLEIGH)
+    : slitIntensityInSlitUnits(r * RAYLEIGH_FACTOR);
 }
 
 /**
@@ -193,7 +211,7 @@ export function sampleTwoSourceImage(
  * Cross-section through both sources: uniform samples across ±halfField plus
  * denser samples around each peak. x is in the same units as halfField times
  * `xScale` (arcseconds when xScale is the Rayleigh angle in arcsec). Also
- * returns the equivalent pair through a slit of width D (first zero at λ/D).
+ * returns the equivalent pair through a slit of width D under the same seeing.
  */
 export function sampleTwoSourceCrossSection(
   halfField: number,
@@ -237,11 +255,9 @@ export function sampleTwoSourceCrossSection(
     first.push({ x: scaledX, y: i1 });
     second.push({ x: scaledX, y: i2 });
     sum.push({ x: scaledX, y: i1 + i2 });
-    // A slit of width D has its first zero at λ/D = θ_R / 1.22.
     slit.push({
       x: scaledX,
-      y:
-        slitIntensityInSlitUnits((x - half) * RAYLEIGH_FACTOR) + slitIntensityInSlitUnits((x + half) * RAYLEIGH_FACTOR),
+      y: slitSpreadFunction(x - half, seeingFwhmInRayleigh) + slitSpreadFunction(x + half, seeingFwhmInRayleigh),
     });
     top = Math.max(top, i1 + i2);
   }

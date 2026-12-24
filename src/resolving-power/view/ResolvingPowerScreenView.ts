@@ -33,7 +33,7 @@ import {
   sampleResolvingPowerProfiles,
 } from "../../common/model/fraunhofer.js";
 import { ChartFrameNode } from "../../common/view/ChartFrameNode.js";
-import { formatGrouped, formatSignificant } from "../../common/view/chartUtils.js";
+import { formatGrouped, formatSignificant, selectLabels } from "../../common/view/chartUtils.js";
 import {
   createEquationNode,
   createNumberControl,
@@ -53,12 +53,14 @@ import {
   MAX_ORDER_BUTTON,
   RESOLVING_CHART_SAMPLES,
   RESOLVING_LAYOUT,
+  RESOLVING_PEAK_LINE_WIDTHS,
+  RESOLVING_PEAK_SAMPLES,
   RULING_RANGE_PER_MM,
   SCREEN_VIEW_MARGIN,
 } from "../../DiffractionLabConstants.js";
 import { StringManager } from "../../i18n/StringManager.js";
 import { LINE_PAIRS, type ResolvingPowerModel } from "../model/ResolvingPowerModel.js";
-import { ResolvingPowerScreenSummaryContent } from "./ResolvingPowerScreenSummaryContent.js";
+import { ResolvingPowerScreenSummaryContent, verdictText } from "./ResolvingPowerScreenSummaryContent.js";
 
 export type ResolvingPowerScreenViewOptions = ScreenViewOptions;
 
@@ -159,10 +161,10 @@ export class ResolvingPowerScreenView extends ScreenView {
 
     // ── Readouts ────────────────────────────────────────────────────────────────
     const powerReadoutProperty = DerivedProperty.deriveAny(
-      [model.resolvingPowerProperty, strings.resolvingPowerReadoutStringProperty],
+      [model.resolvingPowerProperty, model.orderAvailableProperty, strings.resolvingPowerReadoutStringProperty],
       () =>
         StringUtils.fillIn(strings.resolvingPowerReadoutStringProperty.value, {
-          value: formatGrouped(model.resolvingPowerProperty.value),
+          value: model.orderAvailableProperty.value ? formatGrouped(model.resolvingPowerProperty.value) : "—",
         }),
     );
     const requiredReadoutProperty = DerivedProperty.deriveAny(
@@ -175,18 +177,13 @@ export class ResolvingPowerScreenView extends ScreenView {
     const verdictProperty = DerivedProperty.deriveAny(
       [
         model.verdictProperty,
+        model.orderProperty,
         strings.resolvedStringProperty,
         strings.justResolvedStringProperty,
         strings.unresolvedStringProperty,
+        strings.orderUnavailableStringProperty,
       ],
-      () => {
-        const verdict = model.verdictProperty.value;
-        return verdict === "resolved"
-          ? strings.resolvedStringProperty.value
-          : verdict === "justResolved"
-            ? strings.justResolvedStringProperty.value
-            : strings.unresolvedStringProperty.value;
-      },
+      () => verdictText(model.verdictProperty.value, model.orderProperty.value),
     );
     const angleReadoutProperty = DerivedProperty.deriveAny(
       [model.orderProperty, model.spacingProperty, model.wavelengthProperty, strings.angleReadoutStringProperty],
@@ -215,9 +212,9 @@ export class ResolvingPowerScreenView extends ScreenView {
         });
       },
     );
-    const verdictText = createReadout(verdictProperty, { font: FONTS.TITLE });
+    const verdictReadout = createReadout(verdictProperty, { font: FONTS.TITLE });
     model.verdictProperty.link((verdict) => {
-      verdictText.fill =
+      verdictReadout.fill =
         verdict === "resolved"
           ? DiffractionLabColors.accentColorProperty
           : verdict === "justResolved"
@@ -232,7 +229,7 @@ export class ResolvingPowerScreenView extends ScreenView {
         new VBox({
           spacing: RESOLVING_LAYOUT.READOUTS_COLUMN_SPACING,
           align: "left",
-          children: [createReadout(powerReadoutProperty), createReadout(requiredReadoutProperty), verdictText],
+          children: [createReadout(powerReadoutProperty), createReadout(requiredReadoutProperty), verdictReadout],
         }),
         new VBox({
           spacing: RESOLVING_LAYOUT.READOUTS_COLUMN_SPACING,
@@ -329,6 +326,26 @@ export class ResolvingPowerScreenView extends ScreenView {
       strings.justResolveStringProperty,
       () => model.justResolve(),
       RESOLVING_LAYOUT.JUST_RESOLVE_BUTTON_WIDTH,
+      {
+        enabledProperty: model.canJustResolveProperty,
+        accessibleHelpText: a11y.controls.justResolveHelpStringProperty,
+      },
+    );
+    // Why the button is disabled when the pair needs more lines than N can be set to.
+    const linesNeededReadout = createReadout(
+      DerivedProperty.deriveAny([model.linesNeededProperty, strings.tooManyLinesStringProperty], () =>
+        StringUtils.fillIn(strings.tooManyLinesStringProperty.value, {
+          value: formatGrouped(model.linesNeededProperty.value),
+        }),
+      ),
+      {
+        font: FONTS.SMALL,
+        maxWidth: RESOLVING_LAYOUT.LINES_NEEDED_MAX_WIDTH,
+        visibleProperty: new DerivedProperty(
+          [model.orderAvailableProperty, model.canJustResolveProperty],
+          (available, canResolve) => available && !canResolve,
+        ),
+      },
     );
 
     const controlsPanel = new DiffractionLabPanel(
@@ -344,6 +361,7 @@ export class ResolvingPowerScreenView extends ScreenView {
           linesControl,
           orderRow,
           justResolveButton,
+          linesNeededReadout,
         ],
       }),
       { right: this.layoutBounds.maxX - SCREEN_VIEW_MARGIN, top: SCREEN_VIEW_MARGIN },
@@ -357,7 +375,7 @@ export class ResolvingPowerScreenView extends ScreenView {
         model.spacingProperty,
         model.illuminatedLinesProperty,
         model.orderProperty,
-        model.maxOrderProperty,
+        model.orderAvailableProperty,
         strings.orderUnavailableStringProperty,
       ],
       () => {
@@ -369,6 +387,7 @@ export class ResolvingPowerScreenView extends ScreenView {
 
         // Strip: one vertical line per order and wavelength.
         const stripChildren: Node[] = [];
+        const orderLabels: { readonly node: Text; readonly order: number }[] = [];
         for (const mark of resolvingPowerOrderMarks(d, lambda1, lambda2)) {
           const x = angleToStripX(Math.asin(mark.sinTheta));
           stripChildren.push(
@@ -384,18 +403,30 @@ export class ResolvingPowerScreenView extends ScreenView {
             ),
           );
           if (mark.labelled) {
-            stripChildren.push(
-              new Text(`${mark.order}`.replace("-", "\u2212"), {
+            orderLabels.push({
+              order: mark.order,
+              node: new Text(`${mark.order}`.replace("-", "\u2212"), {
                 font: FONTS.SMALL,
                 fill: DiffractionLabColors.textColorProperty,
                 centerX: x,
                 top: RESOLVING_LAYOUT.STRIP_TOP + RESOLVING_LAYOUT.STRIP_HEIGHT + RESOLVING_LAYOUT.ORDER_LABEL_GAP,
               }),
-            );
+            });
           }
         }
+        // Order 0 and the chosen order are always labelled; the others, from the centre out, where they fit.
+        orderLabels.sort((a, b) => Math.abs(a.order) - Math.abs(b.order));
+        const shown = selectLabels(
+          orderLabels.map((label) => ({
+            left: label.node.left,
+            right: label.node.right,
+            required: label.order === 0 || label.order === order,
+          })),
+          RESOLVING_LAYOUT.ORDER_LABEL_SPACING,
+        );
+        stripChildren.push(...orderLabels.filter((_, index) => shown[index]).map((label) => label.node));
 
-        const available = order <= model.maxOrderProperty.value;
+        const available = model.orderAvailableProperty.value;
         unavailableText.visible = !available;
         firstPlot.visible = available;
         secondPlot.visible = available;
@@ -416,15 +447,17 @@ export class ResolvingPowerScreenView extends ScreenView {
           lambda1,
           lambda2,
           RESOLVING_CHART_SAMPLES,
+          RESOLVING_PEAK_SAMPLES,
+          RESOLVING_PEAK_LINE_WIDTHS,
           RESOLVING_LAYOUT.WINDOW_SEPARATIONS,
           RESOLVING_LAYOUT.WINDOW_LINE_WIDTHS,
           ARCMIN_PER_RADIAN,
         );
-        const { centreRadians: centre, halfWindowRadians: halfWindow } = profiles;
+        const { centreRadians: centre, minOffsetRadians: minOffset, maxOffsetRadians: maxOffset } = profiles;
 
         // Mark the zoomed window on the strip.
-        const windowLeft = angleToStripX(centre - halfWindow);
-        const windowRight = angleToStripX(centre + halfWindow);
+        const windowLeft = angleToStripX(centre + minOffset);
+        const windowRight = angleToStripX(centre + maxOffset);
         stripChildren.push(
           new Rectangle(
             Math.min(windowLeft, windowRight - RESOLVING_LAYOUT.WINDOW_MIN_WIDTH),
@@ -436,20 +469,29 @@ export class ResolvingPowerScreenView extends ScreenView {
         );
         stripLines.children = stripChildren;
 
-        const halfArcmin = halfWindow * ARCMIN_PER_RADIAN;
-        chart.setRanges(new Range(-halfArcmin, halfArcmin), new Range(0, RESOLVING_LAYOUT.Y_MAX));
+        chart.setRanges(
+          new Range(minOffset * ARCMIN_PER_RADIAN, maxOffset * ARCMIN_PER_RADIAN),
+          new Range(0, RESOLVING_LAYOUT.Y_MAX),
+        );
         const toVectors = (samples: readonly { readonly x: number; readonly y: number }[]): Vector2[] =>
           samples.map((point) => new Vector2(point.x, point.y));
         firstPlot.setDataSet(toVectors(profiles.first));
         secondPlot.setDataSet(toVectors(profiles.second));
         sumPlot.setDataSet(toVectors(profiles.sum));
 
-        const zeroX = transform.modelToViewX(
-          (Math.asin(Math.min(1, profiles.zeroSinTheta)) - centre) * ARCMIN_PER_RADIAN,
-        );
+        // Close to grazing incidence the first zero may lie beyond 90°, where there is nothing to mark.
+        const zeroExists = profiles.zeroSinTheta < 1;
+        rayleighLine.visible = zeroExists;
+        rayleighLabel.visible = zeroExists;
+        const zeroX = zeroExists
+          ? transform.modelToViewX((Math.asin(profiles.zeroSinTheta) - centre) * ARCMIN_PER_RADIAN)
+          : 0;
         rayleighLine.x1 = zeroX;
         rayleighLine.x2 = zeroX;
         rayleighLabel.left = zeroX + RESOLVING_LAYOUT.RAYLEIGH_LABEL_GAP;
+        if (rayleighLabel.right > RESOLVING_LAYOUT.CHART_WIDTH) {
+          rayleighLabel.right = zeroX - RESOLVING_LAYOUT.RAYLEIGH_LABEL_GAP;
+        }
         rayleighLabel.top = RESOLVING_LAYOUT.RAYLEIGH_LABEL_GAP;
       },
     );
@@ -495,6 +537,11 @@ export class ResolvingPowerScreenView extends ScreenView {
     // ── Accessibility: context responses ──────────────────────────────────────
     const verdictUtterance = new Utterance();
     const onVerdictChange = () => {
+      if (model.verdictProperty.value === "unavailable") {
+        verdictUtterance.alert = `${verdictProperty.value}.`;
+        this.addAccessibleContextResponse(verdictUtterance);
+        return;
+      }
       verdictUtterance.alert = StringUtils.fillIn(a11y.responses.verdictChangedStringProperty.value, {
         verdict: verdictProperty.value,
         power: formatGrouped(model.resolvingPowerProperty.value),

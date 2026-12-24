@@ -1,5 +1,8 @@
 import { roundSymmetric } from "scenerystack/dot";
-import { GRATINGS_SCREEN_SUMMARY_CONTENT_SETTINGS } from "../../DiffractionLabConstants.js";
+import {
+  GRATINGS_MISSING_ORDERS_LISTED,
+  GRATINGS_SCREEN_SUMMARY_CONTENT_SETTINGS,
+} from "../../DiffractionLabConstants.js";
 /**
  * GratingsScreenSummaryContent.ts
  *
@@ -15,14 +18,17 @@ import { formatIntensity, formatSignificant, toPlainText } from "../../common/vi
 import { StringManager } from "../../i18n/StringManager.js";
 import type { GratingsModel } from "../model/GratingsModel.js";
 
-/** Text describing the missing orders, shared with the on-screen readout. */
+/** Text listing the first few missing orders, with "…" when there are more. Shared with the on-screen readout. */
 export function missingOrdersText(d: number, a: number, lambdaUm: number): string {
   const strings = StringManager.getInstance().getGratingsStrings();
-  const orders = missingOrders(d, a, Math.min(30, maxOrder(d, lambdaUm)));
+  const orders = missingOrders(d, a, maxOrder(d, lambdaUm));
   if (orders.length === 0) {
     return strings.noMissingOrdersStringProperty.value;
   }
-  return StringUtils.fillIn(strings.missingOrdersStringProperty.value, { orders: orders.join(", ±") });
+  const listed = orders.slice(0, GRATINGS_MISSING_ORDERS_LISTED).join(", ±");
+  return StringUtils.fillIn(strings.missingOrdersStringProperty.value, {
+    orders: orders.length > GRATINGS_MISSING_ORDERS_LISTED ? `${listed}, …` : listed,
+  });
 }
 
 export class GratingsScreenSummaryContent extends ScreenSummaryContent {
@@ -38,6 +44,8 @@ export class GratingsScreenSummaryContent extends ScreenSummaryContent {
         model.wavelengthProperty,
         model.cursorSinThetaProperty,
         a11y.currentDetailsPatternStringProperty,
+        a11y.slitCountPatternStringProperty,
+        a11y.oneSlitStringProperty,
         strings.missingOrdersStringProperty,
         strings.noMissingOrdersStringProperty,
       ],
@@ -47,13 +55,17 @@ export class GratingsScreenSummaryContent extends ScreenSummaryContent {
         const a = model.slitWidthProperty.value;
         const lambda = model.wavelengthUm;
         const s = model.cursorSinThetaProperty.value;
+        const missing = missingOrdersText(d, a, lambda);
         const turns = phaseStep(s, d, lambda) / (2 * Math.PI);
         return StringUtils.fillIn(a11y.currentDetailsPatternStringProperty.value, {
-          count: n,
+          slits:
+            n === 1
+              ? a11y.oneSlitStringProperty.value
+              : StringUtils.fillIn(a11y.slitCountPatternStringProperty.value, { count: n }),
           spacing: formatSignificant(d, GRATINGS_SCREEN_SUMMARY_CONTENT_SETTINGS.SPACING_DIGITS),
           width: formatSignificant(a, GRATINGS_SCREEN_SUMMARY_CONTENT_SETTINGS.WIDTH_DIGITS),
           wavelength: roundSymmetric(model.wavelengthProperty.value),
-          missing: `${missingOrdersText(d, a, lambda)}.`,
+          missing: missing.endsWith("…") ? missing : `${missing}.`,
           sinTheta: toPlainText(
             formatSignificant(s, GRATINGS_SCREEN_SUMMARY_CONTENT_SETTINGS.CURRENT_DETAILS_PROPERTY_DIGITS),
           ),

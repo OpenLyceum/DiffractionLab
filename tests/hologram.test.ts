@@ -4,10 +4,12 @@
 import { describe, expect, it } from "vitest";
 import {
   coherenceFactor,
-  focusWidth,
+  expectedFocusWidth,
   type HologramSetup,
+  measureFocus,
   reconstructedIntensity,
   reconstructionSource,
+  reconstructRow,
   recordHologram,
 } from "../src/common/model/hologram.js";
 
@@ -64,8 +66,38 @@ describe("reconstruction", () => {
 
   it("widens the focus when the film is cut in half", () => {
     const object = SETUP.objects[0] ?? { x: 0, depth: 200 };
-    const whole = focusWidth(source, film, object);
-    const half = focusWidth(reconstructionSource(film, SETUP, true), film, object);
+    const whole = measureFocus(source, film, object)?.width ?? Number.NaN;
+    const half = measureFocus(reconstructionSource(film, SETUP, true), film, object)?.width ?? Number.NaN;
     expect(half).toBeGreaterThan(1.6 * whole);
+  });
+
+  it("gives the same intensities row by row as point by point", () => {
+    const row = new Float64Array(300);
+    const firstX = -30 + film.spacing / 2;
+    reconstructRow(source, film, firstX, 200, row);
+    for (const i of [0, 80, 81, 150, 299]) {
+      const direct = reconstructedIntensity(source, film, firstX + i * film.spacing, 200);
+      expect(row[i]).toBeCloseTo(direct, 9);
+    }
+  });
+
+  it("matches the aperture estimate, also for an object off to the side", () => {
+    for (const { x, depth, halfFilm } of [
+      { x: 0, depth: 70, halfFilm: false },
+      { x: -25, depth: 160, halfFilm: false },
+      { x: 80, depth: 100, halfFilm: true },
+    ]) {
+      const object = { x, depth };
+      const setup = { ...SETUP, objects: [object] };
+      const record = recordHologram(setup);
+      const mean = record.exposure.reduce((total, value) => total + value, 0) / record.exposure.length;
+      const blocked = { ...record, exposure: record.exposure.map((value) => value - mean) };
+      const measured = measureFocus(reconstructionSource(blocked, setup, halfFilm), blocked, object)?.width;
+      const expected = expectedFocusWidth(-60, halfFilm ? 0 : 60, object);
+      expect((measured ?? 0) / expected).toBeGreaterThan(0.8);
+      expect((measured ?? 0) / expected).toBeLessThan(1.25);
+    }
+    // Facing the middle of the film: 0.886 λ/(2 sin α).
+    expect(expectedFocusWidth(-60, 60, { x: 0, depth: 80 })).toBeCloseTo(0.886 / (2 * 0.6), 9);
   });
 });

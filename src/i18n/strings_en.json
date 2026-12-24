@@ -55,6 +55,7 @@
     "illuminatedLines": "Illuminated lines N",
     "order": "Order m",
     "justResolve": "Set N to just resolve",
+    "tooManyLines": "Needs {{value}} lines, more than N can be set to",
     "zoomAxis": "Δθ from the order-m lines (arcmin)",
     "intensityAxis": "Intensity",
     "spectrumTitle": "Both lines in every order, −90° to +90°",
@@ -94,6 +95,7 @@
     "justResolved": "Just resolved (Rayleigh)",
     "unresolved": "Not resolved",
     "slitCurve": "slit, first zero at λ/D",
+    "slitCurveSeeing": "slit of width D, same seeing",
     "equation": "θ<sub>R</sub> = 1.22 λ/D"
   },
   "holography": {
@@ -113,7 +115,8 @@
     "notToScale": "Lengths in wavelengths λ. A real hologram is about 10⁵ λ across.",
     "fringeSpacingReadout": "Fringe spacing ≈ λ / sin θ<sub>r</sub> = {{value}} λ",
     "focusReadout": "Image of object 1: {{value}} λ wide",
-    "expectedReadout": "Aperture estimate 0.89 λz/W: {{value}} λ",
+    "noImageReadout": "Image of object 1: none",
+    "expectedReadout": "Aperture estimate 0.89 λ/(sin θ₂ − sin θ₁): {{value}} λ",
     "computing": "Reconstructing… {{value}} %",
     "equation": "I = |R + O|²"
   },
@@ -124,7 +127,9 @@
         "controlArea": "The control area has sliders for the number of slits, the slit spacing, the slit width and the wavelength, checkboxes for the single-slit envelope and for showing peak heights growing as N squared, a play button that sweeps the cursor, and a Reset All button.",
         "interactionHint": "Move the cursor across a principal maximum and watch the phasor chain curl up and close. Then add slits and see the maxima sharpen."
       },
-      "currentDetailsPattern": "{{count}} slits, spacing {{spacing}} micrometres, width {{width}} micrometres, wavelength {{wavelength}} nanometres. {{missing}} At the cursor, sine theta is {{sinTheta}}, the phase step is {{phi}} of a full turn, and the intensity is {{intensity}} of the maximum.",
+      "currentDetailsPattern": "{{slits}}, spacing {{spacing}} micrometres, width {{width}} micrometres, wavelength {{wavelength}} nanometres. {{missing}} At the cursor, sine theta is {{sinTheta}}, the phase step is {{phi}} of a full turn, and the intensity is {{intensity}} of the maximum.",
+      "slitCountPattern": "{{count}} slits",
+      "oneSlit": "1 slit",
       "controls": {
         "cursor": "Angle cursor",
         "cursorHelp": "Move left or right to choose the direction whose phasors are shown.",
@@ -146,9 +151,11 @@
         "controlArea": "The control area has buttons for three line pairs, sliders for the wavelength, the line separation, the grating ruling and the number of illuminated lines, buttons to choose the order, a button that sets the number of lines to just resolve the pair, and a Reset All button.",
         "interactionHint": "Start with the sodium doublet and too few lines. Add lines, or go to a higher order, until the two peaks separate."
       },
-      "currentDetailsPattern": "Lines at {{wavelength}} and {{wavelength2}} nanometres, in order {{order}}, with {{lines}} illuminated lines. Resolving power {{power}}, needed {{needed}}. {{verdict}}.",
+      "currentDetailsPattern": "Lines at {{wavelength}} and {{wavelength2}} nanometres, in order {{order}}, with {{lines}} illuminated lines. Resolving power {{power}}, needed {{needed}}. {{verdict}}. {{limit}}",
+      "unavailableDetailsPattern": "Lines at {{wavelength}} and {{wavelength2}} nanometres, with {{lines}} illuminated lines. {{verdict}}.",
       "controls": {
-        "order": "Diffraction order"
+        "order": "Diffraction order",
+        "justResolveHelp": "Available when the order exists and the lines needed are within the range of the slider."
       },
       "responses": {
         "verdictChanged": "{{verdict}}. Resolving power {{power}}, needed {{needed}}."
@@ -160,7 +167,11 @@
         "controlArea": "The control area has preset buttons for the eye, the Hubble Space Telescope and a ground telescope, sliders for the aperture diameter, the wavelength and the angular separation of the sources, checkboxes for atmospheric seeing, a slit comparison and brighter rings, and a Reset All button.",
         "interactionHint": "Bring the sources together until the dip between the peaks disappears. Then make the aperture bigger, or the wavelength shorter."
       },
-      "currentDetailsPattern": "Aperture {{diameter}}, wavelength {{wavelength}} nanometres. The Rayleigh angle is {{rayleigh}} arcseconds and the sources are {{separation}} arcseconds apart, {{ratio}} Rayleigh angles. {{verdict}}.",
+      "currentDetailsPattern": "Aperture {{diameter}}, wavelength {{wavelength}} nanometres. The Rayleigh angle is {{rayleigh}} arcseconds and the sources are {{separation}} arcseconds apart, {{ratio}} Rayleigh angles. {{seeing}} {{dip}} {{verdict}}.",
+      "seeingOn": "Atmospheric seeing blurs each source to about 1 arcsecond.",
+      "seeingOff": "There is no atmospheric seeing.",
+      "dipPattern": "The dip between the peaks is {{value}} percent.",
+      "noDip": "There is no dip: the images form one blob.",
       "responses": {
         "verdictChanged": "{{verdict}}. Separation {{ratio}} Rayleigh angles.",
         "seeingEnabled": "Atmospheric seeing enabled.",
@@ -173,8 +184,15 @@
         "controlArea": "The control area has Record and Reconstruct buttons, a number of objects, sliders for the reference angle and the coherence length, checkboxes to cut the film in half and block the zero order, a close-up of the film, readouts, and a Reset All button.",
         "interactionHint": "Record, then reconstruct and find the bright spots where the objects were. Cut the film in half and compare the spot width."
       },
-      "currentDetailsPattern": "{{mode}} mode, {{count}} objects, reference angle {{angle}} degrees, coherence length {{coherence}} wavelengths. {{focus}}",
+      "currentDetailsPattern": "{{mode}} mode, {{objects}}, reference angle {{angle}} degrees, {{coherence}}. {{positions}} {{focus}}",
+      "objectCountPattern": "{{count}} objects",
+      "oneObject": "1 object",
+      "coherencePattern": "coherence length {{value}} wavelengths",
+      "idealLaser": "ideal laser with unlimited coherence length",
+      "positionAbovePattern": "Object {{number}} is {{offset}} wavelengths above the centre of the film and {{depth}} wavelengths in front of it.",
+      "positionBelowPattern": "Object {{number}} is {{offset}} wavelengths below the centre of the film and {{depth}} wavelengths in front of it.",
       "focusPattern": "The image of object 1 is {{width}} wavelengths wide.",
+      "noImage": "Object 1 forms no image: too few fringes were recorded.",
       "controls": {
         "object": "Object {{number}}",
         "objectHelp": "Move the object along the film or nearer and farther.",

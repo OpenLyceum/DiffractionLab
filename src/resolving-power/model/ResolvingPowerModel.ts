@@ -57,7 +57,8 @@ export const LINE_PAIRS: readonly LinePair[] = [
   },
 ];
 
-export type ResolutionVerdict = "resolved" | "justResolved" | "unresolved";
+/** "unavailable": the grating has no such order, so there is nothing to resolve. */
+export type ResolutionVerdict = "resolved" | "justResolved" | "unresolved" | "unavailable";
 
 export class ResolvingPowerModel implements TModel {
   public readonly wavelengthProperty = new NumberProperty(LINE_PAIR_PRESETS.SODIUM_WAVELENGTH_NM, {
@@ -85,13 +86,22 @@ export class ResolvingPowerModel implements TModel {
   /** Highest order in which both lines emerge (0 when not even first order does). */
   public readonly maxOrderProperty: TReadOnlyProperty<number>;
 
-  /** R = mN. */
+  /** Whether the chosen order exists for this grating. */
+  public readonly orderAvailableProperty: TReadOnlyProperty<boolean>;
+
+  /** R = mN. Meaningful only while {@link orderAvailableProperty} is true. */
   public readonly resolvingPowerProperty: TReadOnlyProperty<number>;
 
   /** The λ/Δλ the pair needs. */
   public readonly requiredPowerProperty: TReadOnlyProperty<number>;
 
   public readonly verdictProperty: TReadOnlyProperty<ResolutionVerdict>;
+
+  /** Fewest illuminated lines that resolve the pair in the chosen order (may be more than N can be set to). */
+  public readonly linesNeededProperty: TReadOnlyProperty<number>;
+
+  /** Whether {@link justResolve} can do its job: the order exists and N can go high enough. */
+  public readonly canJustResolveProperty: TReadOnlyProperty<boolean>;
 
   public constructor() {
     this.spacingProperty = new DerivedProperty([this.rulingProperty], (ruling) => NM_PER_MM / ruling);
@@ -104,6 +114,10 @@ export class ResolvingPowerModel implements TModel {
         this.orderProperty.value = max;
       }
     });
+    this.orderAvailableProperty = new DerivedProperty(
+      [this.orderProperty, this.maxOrderProperty],
+      (order, max) => order <= max,
+    );
     this.resolvingPowerProperty = new DerivedProperty(
       [this.orderProperty, this.illuminatedLinesProperty],
       (order, lines) => resolvingPower(order, lines),
@@ -113,14 +127,25 @@ export class ResolvingPowerModel implements TModel {
       (lambda, delta) => lambda / delta,
     );
     this.verdictProperty = new DerivedProperty(
-      [this.resolvingPowerProperty, this.requiredPowerProperty],
-      (power, required): ResolutionVerdict => {
+      [this.resolvingPowerProperty, this.requiredPowerProperty, this.orderAvailableProperty],
+      (power, required, available): ResolutionVerdict => {
+        if (!available) {
+          return "unavailable";
+        }
         const ratio = power / required;
         if (ratio > 1 + JUST_RESOLVED_TOLERANCE) {
           return "resolved";
         }
         return ratio >= 1 - JUST_RESOLVED_TOLERANCE ? "justResolved" : "unresolved";
       },
+    );
+    this.linesNeededProperty = new DerivedProperty(
+      [this.wavelengthProperty, this.separationProperty, this.orderProperty],
+      (lambda, delta, order) => linesToResolve(lambda, delta, order),
+    );
+    this.canJustResolveProperty = new DerivedProperty(
+      [this.linesNeededProperty, this.orderAvailableProperty],
+      (lines, available) => available && lines <= ILLUMINATED_LINES_RANGE.max,
     );
   }
 
@@ -130,14 +155,11 @@ export class ResolvingPowerModel implements TModel {
     this.separationProperty.value = pair.separationNm;
   }
 
-  /** Sets N to the fewest lines that resolve the pair in the current order. */
+  /** Sets N to the fewest lines that resolve the pair in the current order, when that is possible. */
   public justResolve(): void {
-    const lines = linesToResolve(
-      this.wavelengthProperty.value,
-      this.separationProperty.value,
-      this.orderProperty.value,
-    );
-    this.illuminatedLinesProperty.value = ILLUMINATED_LINES_RANGE.constrainValue(lines);
+    if (this.canJustResolveProperty.value) {
+      this.illuminatedLinesProperty.value = ILLUMINATED_LINES_RANGE.constrainValue(this.linesNeededProperty.value);
+    }
   }
 
   public reset(): void {

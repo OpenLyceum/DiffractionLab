@@ -165,15 +165,21 @@ export class CircularApertureScreenView extends ScreenView {
       stroke: DiffractionLabColors.intensityCurveColorProperty,
       lineWidth: APERTURE_LAYOUT.SUM_LINE_WIDTH,
     });
-    chart.plotLayer.children = [firstPlot, secondPlot, slitPlot, sumPlot];
+    chart.plotLayer.children = [firstPlot, secondPlot, sumPlot, slitPlot];
 
-    const slitLegend = new Text(strings.slitCurveStringProperty, {
+    const slitLegendProperty = new DerivedProperty(
+      [model.seeingProperty, strings.slitCurveStringProperty, strings.slitCurveSeeingStringProperty],
+      (seeing, sharp, blurred) => (seeing ? blurred : sharp),
+    );
+    const slitLegend = new Text(slitLegendProperty, {
       font: FONTS.SMALL,
       fill: DiffractionLabColors.envelopeCurveColorProperty,
       maxWidth: APERTURE_LAYOUT.SLIT_LEGEND_MAX_WIDTH,
       visibleProperty: model.compareSlitProperty,
-      right: APERTURE_LAYOUT.CHART_WIDTH - APERTURE_LAYOUT.SLIT_LEGEND_INSET,
       top: APERTURE_LAYOUT.SLIT_LEGEND_INSET,
+    });
+    slitLegend.localBoundsProperty.link(() => {
+      slitLegend.right = APERTURE_LAYOUT.CHART_WIDTH - APERTURE_LAYOUT.SLIT_LEGEND_INSET;
     });
     chart.overlayLayer.addChild(slitLegend);
 

@@ -114,16 +114,32 @@ export function orderSinTheta(order: number, d: number, wavelength: number): num
 }
 
 /**
- * Orders missing because they fall on a zero of the single-slit envelope:
- * every m ≠ 0 with |m| ≤ mMax for which m·a/d is a nonzero integer.
- * Returned as positive orders; the negative ones mirror them.
+ * Whether order m ≥ 1 is missing: it is the order nearest to a zero of the
+ * single-slit envelope (m·a/d a nonzero integer), and the envelope there is too
+ * faint to see. An exact integer is not required, because a slit a fraction of
+ * a percent wider or narrower would look the same.
+ */
+function isMissingOrder(order: number, d: number, a: number): boolean {
+  const envelopeOrder = (order * a) / d;
+  const zero = roundSymmetric(envelopeOrder);
+  if (zero < 1 || roundSymmetric((zero * d) / a) !== order) {
+    return false;
+  }
+  const amplitude = sinc(Math.PI * envelopeOrder);
+  return (
+    Math.abs(envelopeOrder - zero) <= FRAUNHOFER_NUMERICS.MISSING_ORDER_OFFSET &&
+    amplitude * amplitude < FRAUNHOFER_NUMERICS.MISSING_ORDER_INTENSITY
+  );
+}
+
+/**
+ * Orders missing because they fall on a zero of the single-slit envelope, up
+ * to mMax. Returned as positive orders; the negative ones mirror them.
  */
 export function missingOrders(d: number, a: number, mMax: number): number[] {
   const result: number[] = [];
   for (let m = 1; m <= mMax; m++) {
-    const envelopeOrder = (m * a) / d;
-    const nearest = roundSymmetric(envelopeOrder);
-    if (nearest >= 1 && Math.abs(envelopeOrder - nearest) < FRAUNHOFER_NUMERICS.MISSING_ORDER_EPSILON) {
+    if (isMissingOrder(m, d, a)) {
       result.push(m);
     }
   }
@@ -136,12 +152,11 @@ export function missingOrders(d: number, a: number, mMax: number): number[] {
  * (2q − 1 when d/a = q is an integer; the book's l.277 example gives 9).
  */
 export function fringesInCentralEnvelope(d: number, a: number): number {
-  const ratio = d / a;
-  let count = 0;
-  const limit = Math.ceil(ratio);
-  for (let m = -limit; m <= limit; m++) {
-    if (Math.abs(m) < ratio - FRAUNHOFER_NUMERICS.ORDER_EPSILON) {
-      count++;
+  const limit = d / a - FRAUNHOFER_NUMERICS.ORDER_EPSILON;
+  let count = 1;
+  for (let m = 1; m < limit; m++) {
+    if (!isMissingOrder(m, d, a)) {
+      count += 2;
     }
   }
   return count;
@@ -180,10 +195,47 @@ export type IntensitySample = {
   readonly y: number;
 };
 
+/** The integers m whose principal maximum mλ/d lies in [sinThetaMin, sinThetaMax]. */
+function ordersBetween(sinThetaMin: number, sinThetaMax: number, d: number, wavelength: number): number[] {
+  const orders: number[] = [];
+  for (let m = Math.ceil((sinThetaMin * d) / wavelength); m <= Math.floor((sinThetaMax * d) / wavelength); m++) {
+    orders.push(m);
+  }
+  return orders;
+}
+
+/** Brightest N-slit intensity found in [sinThetaMin, sinThetaMax], including every principal maximum there. */
+function brightestIntensity(
+  sinThetaMin: number,
+  sinThetaMax: number,
+  slitCount: number,
+  d: number,
+  a: number,
+  wavelength: number,
+): number {
+  const span = sinThetaMax - sinThetaMin;
+  const lobes = (span * slitCount * d) / wavelength;
+  const steps = Math.max(2, Math.ceil(FRAUNHOFER_NUMERICS.STRIP_SAMPLES_PER_LOBE * lobes));
+  let brightest = 0;
+  for (let i = 0; i <= steps; i++) {
+    const s = sinThetaMin + (i / steps) * span;
+    brightest = Math.max(brightest, gratingIntensity(s, slitCount, d, a, wavelength));
+  }
+  for (const m of ordersBetween(sinThetaMin, sinThetaMax, d, wavelength)) {
+    brightest = Math.max(brightest, gratingIntensity(orderSinTheta(m, d, wavelength), slitCount, d, a, wavelength));
+  }
+  return brightest;
+}
+
 /**
- * Evenly spaced samples of N-slit intensity and the single-slit envelope over
- * [sinThetaMin, sinThetaMax], plus mid-bin strip intensities (always unscaled).
- * `scale` multiplies only the chart series (N² when the axis is drawn that way).
+ * Samples of N-slit intensity and the single-slit envelope over
+ * [sinThetaMin, sinThetaMax]: evenly spaced ones, plus the centre of every
+ * principal maximum and a few points across it, so that no peak is stepped over
+ * however narrow it is. Each strip column gets the brightest intensity inside it
+ * (always unscaled), for the same reason; where the orders are too close to be
+ * told apart, it looks one whole order wide, which gives a filled band instead of
+ * a beat between orders and columns. `scale` multiplies only the chart
+ * series (N² when the axis is drawn that way).
  */
 export function sampleGratingIntensity(
   sinThetaMin: number,
@@ -198,16 +250,34 @@ export function sampleGratingIntensity(
   stripOut: Float32Array,
 ): { readonly intensity: IntensitySample[]; readonly envelope: IntensitySample[] } {
   const span = sinThetaMax - sinThetaMin;
+  const positions: number[] = [];
+  for (let i = 0; i < chartSamples; i++) {
+    positions.push(sinThetaMin + (i / (chartSamples - 1)) * span);
+  }
+  const halfWidth = wavelength / (slitCount * d);
+  for (const m of ordersBetween(sinThetaMin, sinThetaMax, d, wavelength)) {
+    for (const offset of FRAUNHOFER_NUMERICS.PEAK_SAMPLE_OFFSETS) {
+      const s = orderSinTheta(m, d, wavelength) + offset * halfWidth;
+      if (s >= sinThetaMin && s <= sinThetaMax) {
+        positions.push(s);
+      }
+    }
+  }
+  positions.sort((first, second) => first - second);
+
   const intensity: IntensitySample[] = [];
   const envelope: IntensitySample[] = [];
-  for (let i = 0; i < chartSamples; i++) {
-    const s = sinThetaMin + (i / (chartSamples - 1)) * span;
+  for (const s of positions) {
     intensity.push({ x: s, y: scale * gratingIntensity(s, slitCount, d, a, wavelength) });
     envelope.push({ x: s, y: scale * envelopeIntensity(s, a, wavelength) });
   }
+  const column = span / stripColumns;
+  const orderSpacing = wavelength / d;
+  const isBand = slitCount > 1 && orderSpacing < FRAUNHOFER_NUMERICS.STRIP_BAND_COLUMNS * column;
+  const halfReach = Math.max(column, isBand ? orderSpacing : 0) / 2;
   for (let i = 0; i < stripColumns; i++) {
-    const s = sinThetaMin + ((i + 0.5) / stripColumns) * span;
-    stripOut[i] = gratingIntensity(s, slitCount, d, a, wavelength);
+    const centre = sinThetaMin + (i + 0.5) * column;
+    stripOut[i] = brightestIntensity(centre - halfReach, centre + halfReach, slitCount, d, a, wavelength);
   }
   return { intensity, envelope };
 }
@@ -247,8 +317,10 @@ export function resolvingPowerOrderMarks(d: number, lambda1: number, lambda2: nu
 
 /**
  * Zoomed window around order m of two close lines, and the array-factor
- * profiles (first, second, sum) sampled across it. x is offset from the
- * window centre times `xScale` (arcmin when xScale is ARCMIN_PER_RADIAN).
+ * profiles (first, second, sum) sampled across it. The window stops at ±90°.
+ * Extra samples are packed around each line, so both peaks are drawn at full
+ * height however narrow they are. x is the offset from the midpoint of the two
+ * lines times `xScale` (arcmin when xScale is ARCMIN_PER_RADIAN).
  */
 export function sampleResolvingPowerProfiles(
   order: number,
@@ -257,29 +329,48 @@ export function sampleResolvingPowerProfiles(
   lambda1: number,
   lambda2: number,
   sampleCount: number,
+  peakSampleCount: number,
+  peakLineWidths: number,
   windowSeparations: number,
   windowLineWidths: number,
   xScale: number,
 ): {
   readonly centreRadians: number;
-  readonly halfWindowRadians: number;
+  /** Window edges, as offsets from the centre. */
+  readonly minOffsetRadians: number;
+  readonly maxOffsetRadians: number;
   readonly first: IntensitySample[];
   readonly second: IntensitySample[];
   readonly sum: IntensitySample[];
   readonly zeroSinTheta: number;
 } {
-  const s1 = orderSinTheta(order, d, lambda1);
-  const s2 = orderSinTheta(order, d, lambda2);
-  const theta1 = Math.asin(s1);
-  const theta2 = Math.asin(Math.min(1, s2));
+  const theta1 = Math.asin(orderSinTheta(order, d, lambda1));
+  const theta2 = Math.asin(Math.min(1, orderSinTheta(order, d, lambda2)));
   const centreRadians = (theta1 + theta2) / 2;
   const lineWidth = lambda1 / (illuminatedLines * d * Math.cos(theta1));
-  const halfWindowRadians = Math.max((windowSeparations * (theta2 - theta1)) / 2, windowLineWidths * lineWidth);
+  const halfWindow = Math.max((windowSeparations * (theta2 - theta1)) / 2, windowLineWidths * lineWidth);
+  const minOffsetRadians = Math.max(-halfWindow, -Math.PI / 2 - centreRadians);
+  const maxOffsetRadians = Math.min(halfWindow, Math.PI / 2 - centreRadians);
+
+  const offsets: number[] = [];
+  for (let i = 0; i < sampleCount; i++) {
+    offsets.push(minOffsetRadians + ((maxOffsetRadians - minOffsetRadians) * i) / (sampleCount - 1));
+  }
+  for (const theta of [theta1, theta2]) {
+    for (let i = 0; i < peakSampleCount; i++) {
+      const fraction = (2 * i) / (peakSampleCount - 1) - 1; // −1 to 1, and 0 at the peak
+      const offset = theta - centreRadians + fraction * peakLineWidths * lineWidth;
+      if (offset >= minOffsetRadians && offset <= maxOffsetRadians) {
+        offsets.push(offset);
+      }
+    }
+  }
+  offsets.sort((a, b) => a - b);
+
   const first: IntensitySample[] = [];
   const second: IntensitySample[] = [];
   const sum: IntensitySample[] = [];
-  for (let i = 0; i < sampleCount; i++) {
-    const offset = -halfWindowRadians + (2 * halfWindowRadians * i) / (sampleCount - 1);
+  for (const offset of offsets) {
     const s = Math.sin(centreRadians + offset);
     const i1 = arrayIntensity(s, illuminatedLines, d, lambda1);
     const i2 = arrayIntensity(s, illuminatedLines, d, lambda2);
@@ -290,7 +381,8 @@ export function sampleResolvingPowerProfiles(
   }
   return {
     centreRadians: centreRadians,
-    halfWindowRadians: halfWindowRadians,
+    minOffsetRadians: minOffsetRadians,
+    maxOffsetRadians: maxOffsetRadians,
     first: first,
     second: second,
     sum: sum,

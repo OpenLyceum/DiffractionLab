@@ -172,6 +172,12 @@ const DiffractionLabColors = {
     projector: "#000000",
   }),
 
+  /** Text drawn on a computed image, which stays dark in both profiles. */
+  imageTextColorProperty: new ProfileColorProperty(DiffractionLabNamespace, "imageText", {
+    default: "#e0e0e0",
+    projector: "#f5f5f5",
+  }),
+
   filmBorderColorProperty: new ProfileColorProperty(DiffractionLabNamespace, "filmBorder", {
     default: "#b0bec5",
     projector: "#37474f",

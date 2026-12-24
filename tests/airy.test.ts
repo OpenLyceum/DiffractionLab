@@ -12,6 +12,7 @@ import {
   pointSpreadFunction,
   RAYLEIGH_FACTOR,
   rayleighAngle,
+  sampleTwoSourceCrossSection,
   twoSourceIntensity,
 } from "../src/common/model/airy.js";
 
@@ -65,5 +66,27 @@ describe("Rayleigh criterion", () => {
   it("blurs the pair together under seeing many times the diffraction limit", () => {
     expect(pointSpreadFunction(0, 17)).toBe(1);
     expect(centralDipFraction(1, 17)).toBe(0);
+  });
+});
+
+describe("sampled cross-section", () => {
+  const SEPARATION = 1.73;
+  const sample = (seeing: number) => sampleTwoSourceCrossSection(45, SEPARATION, seeing, 500, 2, 61, 1);
+
+  it("draws both sources at their peaks", () => {
+    const { first, second } = sample(0);
+    expect(Math.max(...first.map((p) => p.y))).toBeCloseTo(1, 6);
+    expect(Math.max(...second.map((p) => p.y))).toBeCloseTo(1, 6);
+  });
+
+  it("blurs the slit comparison by the same seeing as the aperture", () => {
+    const nearest = (samples: readonly { x: number; y: number }[], x: number): number =>
+      samples.reduce((best, p) => (Math.abs(p.x - x) < Math.abs(best.x - x) ? p : best)).y;
+    const sharp = sample(0);
+    expect(nearest(sharp.slit, 0) / nearest(sharp.slit, SEPARATION / 2)).toBeLessThan(0.5);
+    const blurred = sample(17);
+    for (const x of [0, 5, 10]) {
+      expect(nearest(blurred.slit, x)).toBeCloseTo(nearest(blurred.sum, x), 1);
+    }
   });
 });

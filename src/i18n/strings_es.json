@@ -55,6 +55,7 @@
     "illuminatedLines": "Líneas iluminadas N",
     "order": "Orden m",
     "justResolve": "Ajustar N para resolver justo",
+    "tooManyLines": "Se necesitan {{value}} líneas, más que el máximo de N",
     "zoomAxis": "Δθ respecto a las líneas de orden m (arcmin)",
     "intensityAxis": "Intensidad",
     "spectrumTitle": "Ambas líneas en cada orden, de −90° a +90°",
@@ -94,7 +95,8 @@
     "justResolved": "Justo resueltas (Rayleigh)",
     "unresolved": "No resueltas",
     "slitCurve": "rendija, primer cero en λ/D",
-    "equation": "θ<sub>R</sub> = 1,22 λ/D"
+    "slitCurveSeeing": "rendija de ancho D, misma turbulencia",
+    "equation": "θ<sub>R</sub> = 1.22 λ/D"
   },
   "holography": {
     "record": "Grabar",
@@ -113,7 +115,8 @@
     "notToScale": "Longitudes en longitudes de onda λ. Un holograma real mide unas 10⁵ λ.",
     "fringeSpacingReadout": "Separación de franjas ≈ λ / sen θ<sub>r</sub> = {{value}} λ",
     "focusReadout": "Imagen del objeto 1: {{value}} λ de ancho",
-    "expectedReadout": "Estimación por abertura 0,89 λz/W: {{value}} λ",
+    "noImageReadout": "Imagen del objeto 1: ninguna",
+    "expectedReadout": "Estimación por abertura 0.89 λ/(sen θ₂ − sen θ₁): {{value}} λ",
     "computing": "Reconstruyendo… {{value}} %",
     "equation": "I = |R + O|²"
   },
@@ -124,7 +127,9 @@
         "controlArea": "El área de control tiene deslizadores para el número de rendijas, la separación, el ancho de rendija y la longitud de onda, casillas para la envolvente de una rendija y para picos que crecen como N al cuadrado, un botón de reproducción que barre el cursor y un botón Restablecer todo.",
         "interactionHint": "Mueva el cursor a través de un máximo principal y observe cómo la cadena de fasores se enrolla y se cierra. Luego agregue rendijas y vea cómo se afinan los máximos."
       },
-      "currentDetailsPattern": "{{count}} rendijas, separación de {{spacing}} micrómetros, ancho de {{width}} micrómetros, longitud de onda de {{wavelength}} nanómetros. {{missing}} En el cursor, el seno de theta es {{sinTheta}}, el desfase es {{phi}} de vuelta y la intensidad es {{intensity}} del máximo.",
+      "currentDetailsPattern": "{{slits}}, separación de {{spacing}} micrómetros, ancho de {{width}} micrómetros, longitud de onda de {{wavelength}} nanómetros. {{missing}} En el cursor, el seno de theta es {{sinTheta}}, el desfase es {{phi}} de vuelta y la intensidad es {{intensity}} del máximo.",
+      "slitCountPattern": "{{count}} rendijas",
+      "oneSlit": "1 rendija",
       "controls": {
         "cursor": "Cursor de ángulo",
         "cursorHelp": "Mueva a la izquierda o a la derecha para elegir la dirección cuyos fasores se muestran.",
@@ -136,8 +141,8 @@
         "sweepPaused": "Barrido del cursor en pausa."
       },
       "keyboardHelp": {
-        "moveCursor": "Mueve el cursor de ángulo a la izquierda o a la derecha con las flechas izquierda y derecha, o con A y D.",
-        "moveCursorSlower": "Mantén Mayús con las flechas izquierda y derecha, o con A y D, para mover el cursor en pasos más pequeños."
+        "moveCursor": "Mueva el cursor de ángulo a la izquierda o a la derecha con las flechas izquierda y derecha, o con A y D.",
+        "moveCursorSlower": "Mantenga Mayús con las flechas izquierda y derecha, o con A y D, para mover el cursor en pasos más pequeños."
       }
     },
     "resolvingPower": {
@@ -146,9 +151,11 @@
         "controlArea": "El área de control tiene botones para tres pares de líneas, deslizadores para la longitud de onda, la separación de las líneas, las líneas de la red y el número de líneas iluminadas, botones para elegir el orden, un botón que ajusta el número de líneas para resolver justo el par y un botón Restablecer todo.",
         "interactionHint": "Empiece con el doblete del sodio y muy pocas líneas. Agregue líneas, o pase a un orden más alto, hasta que los dos picos se separen."
       },
-      "currentDetailsPattern": "Líneas en {{wavelength}} y {{wavelength2}} nanómetros, en el orden {{order}}, con {{lines}} líneas iluminadas. Poder de resolución {{power}}, necesario {{needed}}. {{verdict}}.",
+      "currentDetailsPattern": "Líneas en {{wavelength}} y {{wavelength2}} nanómetros, en el orden {{order}}, con {{lines}} líneas iluminadas. Poder de resolución {{power}}, necesario {{needed}}. {{verdict}}. {{limit}}",
+      "unavailableDetailsPattern": "Líneas en {{wavelength}} y {{wavelength2}} nanómetros, con {{lines}} líneas iluminadas. {{verdict}}.",
       "controls": {
-        "order": "Orden de difracción"
+        "order": "Orden de difracción",
+        "justResolveHelp": "Disponible cuando el orden existe y el número de líneas necesario está dentro del rango del deslizador."
       },
       "responses": {
         "verdictChanged": "{{verdict}}. Poder de resolución {{power}}, necesario {{needed}}."
@@ -160,7 +167,11 @@
         "controlArea": "El área de control tiene ajustes para el ojo, el telescopio espacial Hubble y un telescopio terrestre, deslizadores para el diámetro de la abertura, la longitud de onda y la separación angular de las fuentes, casillas para la turbulencia atmosférica, una comparación con una rendija y anillos realzados, y un botón Restablecer todo.",
         "interactionHint": "Acerque las fuentes hasta que desaparezca el valle entre los picos. Luego agrande la abertura o acorte la longitud de onda."
       },
-      "currentDetailsPattern": "Abertura de {{diameter}}, longitud de onda de {{wavelength}} nanómetros. El ángulo de Rayleigh es {{rayleigh}} segundos de arco y las fuentes están a {{separation}} segundos de arco, es decir {{ratio}} ángulos de Rayleigh. {{verdict}}.",
+      "currentDetailsPattern": "Abertura de {{diameter}}, longitud de onda de {{wavelength}} nanómetros. El ángulo de Rayleigh es {{rayleigh}} segundos de arco y las fuentes están a {{separation}} segundos de arco, es decir {{ratio}} ángulos de Rayleigh. {{seeing}} {{dip}} {{verdict}}.",
+      "seeingOn": "La turbulencia atmosférica difumina cada fuente hasta alrededor de 1 segundo de arco.",
+      "seeingOff": "No hay turbulencia atmosférica.",
+      "dipPattern": "El valle entre los picos es del {{value}} por ciento.",
+      "noDip": "No hay valle: las imágenes forman una sola mancha.",
       "responses": {
         "verdictChanged": "{{verdict}}. Separación de {{ratio}} ángulos de Rayleigh.",
         "seeingEnabled": "Turbulencia atmosférica activada.",
@@ -173,8 +184,15 @@
         "controlArea": "El área de control tiene los botones Grabar y Reconstruir, un número de objetos, deslizadores para el ángulo de referencia y la longitud de coherencia, casillas para cortar la película a la mitad y bloquear el orden cero, un detalle de la película, lecturas y un botón Restablecer todo.",
         "interactionHint": "Grabe, luego reconstruya y busque las manchas brillantes donde estaban los objetos. Corte la película a la mitad y compare el ancho de las manchas."
       },
-      "currentDetailsPattern": "Modo {{mode}}, {{count}} objetos, ángulo de referencia de {{angle}} grados, longitud de coherencia de {{coherence}} longitudes de onda. {{focus}}",
+      "currentDetailsPattern": "Modo {{mode}}, {{objects}}, ángulo de referencia de {{angle}} grados, {{coherence}}. {{positions}} {{focus}}",
+      "objectCountPattern": "{{count}} objetos",
+      "oneObject": "1 objeto",
+      "coherencePattern": "longitud de coherencia de {{value}} longitudes de onda",
+      "idealLaser": "láser ideal de longitud de coherencia ilimitada",
+      "positionAbovePattern": "El objeto {{number}} está a {{offset}} longitudes de onda por encima del centro de la película y a {{depth}} longitudes de onda delante de ella.",
+      "positionBelowPattern": "El objeto {{number}} está a {{offset}} longitudes de onda por debajo del centro de la película y a {{depth}} longitudes de onda delante de ella.",
       "focusPattern": "La imagen del objeto 1 mide {{width}} longitudes de onda de ancho.",
+      "noImage": "El objeto 1 no forma imagen: se registraron muy pocas franjas.",
       "controls": {
         "object": "Objeto {{number}}",
         "objectHelp": "Mueva el objeto a lo largo de la película, o más cerca o más lejos.",

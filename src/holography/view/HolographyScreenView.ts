@@ -66,7 +66,7 @@ import {
 } from "../../DiffractionLabConstants.js";
 import { StringManager } from "../../i18n/StringManager.js";
 import type { HolographyMode, HolographyModel } from "../model/HolographyModel.js";
-import { HolographyScreenSummaryContent } from "./HolographyScreenSummaryContent.js";
+import { HolographyScreenSummaryContent, objectPositionText } from "./HolographyScreenSummaryContent.js";
 
 export type HolographyScreenViewOptions = ScreenViewOptions;
 
@@ -126,10 +126,6 @@ export class HolographyScreenView extends ScreenView {
     model.reconstructionVersionProperty.link(() => {
       const columns = model.gridColumns;
       const rows = model.gridRows;
-      let peak = 0;
-      for (const value of model.reconstruction) {
-        peak = Math.max(peak, value);
-      }
       for (let viewRow = 0; viewRow < columns; viewRow++) {
         const gridColumn = columns - 1 - viewRow; // top of the view = largest x
         for (let viewColumn = 0; viewColumn < rows; viewColumn++) {
@@ -137,7 +133,9 @@ export class HolographyScreenView extends ScreenView {
           map.intensities[viewRow * rows + viewColumn] = model.reconstruction[gridRow * columns + gridColumn] ?? 0;
         }
       }
-      map.update(lightRgb(HOLOGRAPHY_LAYOUT.LASER_NM), peak > 0 ? 1 / peak : 1, HOLOGRAPHY_LAYOUT.MAP_EXPONENT);
+      // Full brightness is the brightest image a perfectly coherent laser would give, not the brightest
+      // point of this map, so that images fade as the coherence is lost.
+      map.update(lightRgb(HOLOGRAPHY_LAYOUT.LASER_NM), model.reconstructionGain, HOLOGRAPHY_LAYOUT.MAP_EXPONENT);
     });
 
     const progressText = createReadout(
@@ -146,7 +144,7 @@ export class HolographyScreenView extends ScreenView {
           value: roundSymmetric(100 * model.reconstructionProgressProperty.value),
         }),
       ),
-      { font: FONTS.SMALL },
+      { font: FONTS.SMALL, fill: DiffractionLabColors.imageTextColorProperty },
     );
     Multilink.multilink([model.reconstructionProgressProperty, model.modeProperty], (progress, mode) => {
       progressText.visible = mode === "reconstruct" && progress < 1;
@@ -156,7 +154,7 @@ export class HolographyScreenView extends ScreenView {
 
     const virtualImageLabel = new Text(strings.virtualImageStringProperty, {
       font: FONTS.SMALL,
-      fill: DiffractionLabColors.textColorProperty,
+      fill: DiffractionLabColors.imageTextColorProperty,
       maxWidth: HOLOGRAPHY_LAYOUT.VIRTUAL_IMAGE_MAX_WIDTH,
       visibleProperty: isReconstructingProperty,
     });
@@ -318,10 +316,13 @@ export class HolographyScreenView extends ScreenView {
       });
       const label = new Text(labelProperty, {
         font: FONTS.SMALL,
-        fill: DiffractionLabColors.textColorProperty,
         maxWidth: HOLOGRAPHY_LAYOUT.OBJECT_LABEL_MAX_WIDTH,
         centerX: 0,
         bottom: HOLOGRAPHY_LAYOUT.OBJECT_LABEL_GAP,
+      });
+      // The label sits on the screen background while recording and on the dark map while reconstructing.
+      isRecordingProperty.link((recording) => {
+        label.fill = recording ? DiffractionLabColors.textColorProperty : DiffractionLabColors.imageTextColorProperty;
       });
       const objectNode = new Node({
         children: [new Circle(HOLOGRAPHY_LAYOUT.OBJECT_HIT_RADIUS, { fill: "transparent" }), ghost, dot, label],
@@ -337,8 +338,19 @@ export class HolographyScreenView extends ScreenView {
         objectNode.pickable = recording;
         objectNode.inputEnabled = recording;
       });
+      const movedUtterance = new Utterance();
+      const announcePosition = (): void => {
+        movedUtterance.alert = objectPositionText(number, positionProperty.value);
+        this.addAccessibleContextResponse(movedUtterance);
+      };
       objectNode.addInputListener(
-        new DragListener({ positionProperty, transform, dragBoundsProperty, useParentOffset: true }),
+        new DragListener({
+          positionProperty,
+          transform,
+          dragBoundsProperty,
+          useParentOffset: true,
+          end: announcePosition,
+        }),
       );
       objectNode.addInputListener(
         new KeyboardDragListener({
@@ -347,6 +359,7 @@ export class HolographyScreenView extends ScreenView {
           dragBoundsProperty,
           dragSpeed: HOLOGRAPHY_LAYOUT.DRAG_SPEED,
           shiftDragSpeed: HOLOGRAPHY_LAYOUT.SHIFT_DRAG_SPEED,
+          end: announcePosition,
         }),
       );
       positionProperty.link((position) => {
@@ -474,13 +487,17 @@ export class HolographyScreenView extends ScreenView {
       { font: FONTS.SMALL, maxWidth: HOLOGRAPHY_LAYOUT.CLOSE_UP_READOUT_MAX_WIDTH },
     );
     const focusReadout = createReadout(
-      DerivedProperty.deriveAny([model.focusWidthProperty, strings.focusReadoutStringProperty], () =>
-        StringUtils.fillIn(strings.focusReadoutStringProperty.value, {
-          value:
-            model.focusWidthProperty.value === null
-              ? "…"
-              : formatSignificant(model.focusWidthProperty.value, HOLOGRAPHY_SCREEN_VIEW_SETTINGS.FOCUS_READOUT_DIGITS),
-        }),
+      DerivedProperty.deriveAny(
+        [model.focusWidthProperty, strings.focusReadoutStringProperty, strings.noImageReadoutStringProperty],
+        () => {
+          const width = model.focusWidthProperty.value;
+          return width === "noImage"
+            ? strings.noImageReadoutStringProperty.value
+            : StringUtils.fillIn(strings.focusReadoutStringProperty.value, {
+                value:
+                  width === null ? "…" : formatSignificant(width, HOLOGRAPHY_SCREEN_VIEW_SETTINGS.FOCUS_READOUT_DIGITS),
+              });
+        },
       ),
       {
         font: FONTS.SMALL,
@@ -498,11 +515,11 @@ export class HolographyScreenView extends ScreenView {
         ],
         () => {
           const first = model.objects[0];
-          const aperture = model.halfFilmProperty.value ? FILM_WIDTH / 2 : FILM_WIDTH;
+          const lit = model.litFilmRange;
           return StringUtils.fillIn(strings.expectedReadoutStringProperty.value, {
             value: first
               ? formatSignificant(
-                  expectedFocusWidth(aperture, first.depth),
+                  expectedFocusWidth(lit.min, lit.max, first),
                   HOLOGRAPHY_SCREEN_VIEW_SETTINGS.EXPECTED_READOUT_DIGITS,
                 )
               : "—",
