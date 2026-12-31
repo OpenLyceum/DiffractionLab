@@ -69,6 +69,7 @@ const roundToFigures = (value: number, significantFigures: number): number =>
 /**
  * The round value (1, 1.5, 2, 2.5, 3, 4, 5 … × 10ⁿ) within ROUND_VALUE_TOLERANCE decades of
  * `value`, or `value` itself. A logarithmic slider's own steps would otherwise miss them (5.01, not 5).
+ * @internal Exported for unit tests; not part of the application API.
  */
 export function snapToRoundValue(value: number): number {
   const decade = Math.floor(Math.log10(value));
